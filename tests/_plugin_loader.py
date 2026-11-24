@@ -80,8 +80,9 @@ def v0233_pre_payload(**overrides) -> dict:
     """The pre_approval_request construction-site payload for v0.23.3:
     command, description, pattern_key, pattern_keys, session_key, surface,
     plus the dispatch-injected context ids (turn_id and tool_call_id
-    unconditionally, session_id when the session id is set). A coalesced
-    follower carries coalesced: True and the leader's payload.
+    unconditionally, session_id when the session id is set) and
+    telemetry_schema_version, which dispatch folds into every fired hook. A
+    coalesced follower carries coalesced: True and the leader's payload.
 
     Recorded against git show caafe538:tools/approval_gateway_wait.py (v0.23.3)
     and caafe538:tools/approval_context.py; the contract test freezes this set."""
@@ -95,6 +96,7 @@ def v0233_pre_payload(**overrides) -> dict:
         "session_id": "s-3",
         "turn_id": "t-1",
         "tool_call_id": "c-1",
+        "telemetry_schema_version": 1,
     }
     payload.update(overrides)
     return payload
@@ -102,7 +104,8 @@ def v0233_pre_payload(**overrides) -> dict:
 
 def v0233_post_payload(**overrides) -> dict:
     """The post_approval_response construction-site payload: the same site
-    fields plus the settled choice."""
+    fields plus the settled choice. The settle is a union - optional extras
+    (cancelled, coalesced, decided_by) ride through kwargs alongside choice."""
     payload = v0233_pre_payload(**overrides)
     payload.setdefault("choice", "deny")
     return payload
@@ -110,9 +113,11 @@ def v0233_post_payload(**overrides) -> dict:
 
 def v0233_clarify_request_payload(**overrides) -> dict:
     """The on_human_input_request clarify-branch payload for v0.23.3:
-    kind, request_id, session_id, session_key, platform, prompt. Plain
-    kwargs with no dispatch injection: human_input_hooks calls invoke_hook
-    directly, so no turn_id exists on this pair.
+    kind, request_id, session_id, session_key, platform, prompt, built
+    site-side by human_input_hooks (which calls invoke_hook directly, so
+    turn_id and tool_call_id never appear here), while
+    telemetry_schema_version still arrives because dispatch folds it into
+    every fired hook call.
 
     Recorded against git show caafe538:tools/human_input_hooks.py and
     caafe538:tools/clarify_tool.py; the contract test freezes this set."""
@@ -123,6 +128,7 @@ def v0233_clarify_request_payload(**overrides) -> dict:
         "session_key": "main|prod:abc123",
         "platform": "telegram",
         "prompt": "Use the staging or production database?",
+        "telemetry_schema_version": 1,
     }
     payload.update(overrides)
     return payload

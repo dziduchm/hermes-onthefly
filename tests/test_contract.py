@@ -8,21 +8,23 @@ from the v0.23.3 sources:
   description, pattern_key, pattern_keys, session_key, surface, as built by
   the approval gateway wait path (git show caafe538:tools/
   approval_gateway_wait.py, the payload construction block) and dispatched by
-  caafe538:tools/approval_context.py, which ALSO injects the context fields
-  turn_id and tool_call_id unconditionally and session_id when the session
-  id is set. The settled post payload is additionally a union: _finish
-  spreads choice plus optional extras (coalesced, cancelled) and the smart
-  path adds decided_by, so choice is the only required settle field. The
-  dispatch-injected and extra fields are part of the signature the plugin
-  observes: the callbacks must tolerate them (kwargs catch-all) and never
-  copy them into a record.
+  caafe538:tools/approval_context.py: dispatch ALSO injects the context
+  fields turn_id, tool_call_id and telemetry_schema_version unconditionally,
+  and session_id when the session id is set. The settled post payload is
+  additionally a union: _finish spreads choice plus optional extras
+  (coalesced, cancelled) and the smart path adds decided_by, so choice is
+  the only required settle field and a coalesced settle carries
+  coalesced=True alongside choice. The dispatch-injected and extra fields
+  are part of the signature the plugin observes: the callbacks must tolerate
+  them (kwargs catch-all) and never copy them into a record.
 - on_human_input_request / on_human_input_resolved, clarify-branch site
   fields: kind, request_id, session_id, session_key, platform, prompt, as
   built by caafe538:tools/human_input_hooks.py with the prompt coming from
-  the clarify tool (git show caafe538:tools/clarify_tool.py). This pair is
-  plain kwargs with NO dispatch injection: human_input_hooks calls
-  invoke_hook directly, so no turn_id exists on this pair (only the
-  approval layers route through approval_context's fire wrapper). The
+  the clarify tool (git show caafe538:tools/clarify_tool.py). This pair has
+  NO approval-context injection: human_input_hooks calls invoke_hook
+  directly, so turn_id and tool_call_id never appear here, but the pair DOES
+  go through dispatch like every hook call, so it carries
+  telemetry_schema_version (dispatch folds it into every fired hook). The
   resolved event adds outcome. Other kinds (sudo, elicitation AND approval
   double firing) must stay silent on this pair by design.
 
@@ -54,17 +56,18 @@ def _fixture(name: str) -> dict:
 # Frozen construction-site field sets, v0.23.3 (see module docstring).
 FROZEN_PRE_FIELDS = {"command", "description", "pattern_key", "pattern_keys",
                      "session_key", "surface"}
-FROZEN_DISPATCH_EXTRAS = {"turn_id", "tool_call_id", "session_id"}
+FROZEN_DISPATCH_EXTRAS = {"turn_id", "tool_call_id", "session_id",
+                          "telemetry_schema_version"}
 FROZEN_PRE_PLUS = FROZEN_PRE_FIELDS | FROZEN_DISPATCH_EXTRAS
 FROZEN_POST_FIELDS = FROZEN_PRE_FIELDS | {"choice"}
 # The settled post payload is a union of site fields, choice, the dispatch
 # extras and the optional extras _finish/approval_smart spread (cancelled,
-# coalesced, decided_by); coalesced is already in FROZEN_PRE_PLUS by
-# construction via overrides, so only the new extras are added here.
+# coalesced, decided_by): all ride through kwargs and are never recorded.
 FROZEN_POST_PLUS = FROZEN_POST_FIELDS | FROZEN_DISPATCH_EXTRAS | {
-    "cancelled", "decided_by"}
+    "cancelled", "coalesced", "decided_by"}
 FROZEN_CLARIFY_REQUEST_FIELDS = {"kind", "request_id", "session_id",
-                                 "session_key", "platform", "prompt"}
+                                 "session_key", "platform", "prompt",
+                                 "telemetry_schema_version"}
 FROZEN_CLARIFY_RESOLVED_FIELDS = FROZEN_CLARIFY_REQUEST_FIELDS | {"outcome"}
 
 # Sender-side re-check constants, copied from grokbot2hermes v0.1.0
@@ -196,6 +199,14 @@ class ContractTests(unittest.TestCase):
         # the extras ride alongside and never rewrite the outcome.
         self.assertEqual(closed[-1]["outcome"], "cancelled")
         self.assertNotIn("cancelled", closed[-1])
+        # The coalesced settle: coalesced=True rides beside choice.
+        self.ctx.hooks["pre_approval_request"](
+            **boot.v0233_pre_payload(command="cmd-union3"))
+        self.ctx.hooks["post_approval_response"](
+            **boot.v0233_post_payload(command="cmd-union3", coalesced=True))
+        closed = [row for row in self._all() if row["status"] == "closed"]
+        self.assertEqual(closed[-1]["outcome"], "deny")
+        self.assertNotIn("coalesced", closed[-1])
 
     def test_unknown_extra_future_field_tolerated(self):
         """A future payload field must ride through kwargs without breaking
