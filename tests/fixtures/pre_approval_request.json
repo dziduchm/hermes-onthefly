@@ -1,0 +1,10 @@
+{
+  "command": "rm /var/log/delivery.log",
+  "description": "clear old delivery logs",
+  "pattern_key": "bash:*",
+  "pattern_keys": ["bash:dash", "rm:-rf"],
+  "session_key": "main|prod:abc123",
+  "surface": "cli",
+  "turn_id": "t-1",
+  "tool_call_id": "c-1"
+}
