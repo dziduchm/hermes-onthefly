@@ -1,12 +1,15 @@
-# Security model (hermes-onthefly v0.1)
+# Security model (hermes-onthefly v0.2)
 
 ## Trust boundary
 
-The plugin consumes hook payloads from the Hermes host and writes one local
-JSONL file. That is its whole surface. It performs no network I/O, holds no
-credential or secret, spawns no process, and never writes inside its own
-repository directory - the ledger path is explicitly configured and may be
-anywhere else on the disk.
+The plugin consumes hook payloads from the Hermes host and delivers records
+to sinks it does not own. That is its whole surface. The only network I/O is
+one bounded JSON POST per record to the configured ntfy origin: HTTPS is
+enforced outside loopback (plain http only to 127.0.0.1 or ::1), redirects
+are refused, proxies are pinned out, attempts are bounded, and the request
+carries only topic, title and message. It spawns no process and never writes
+inside its own repository directory - the ledger path and the ntfy origin
+are explicitly configured and may point anywhere else.
 
 ## Data minimization
 
@@ -62,7 +65,9 @@ the feature keeps alerting (the dedupe best effort is empty), never crashes.
 - Install, enable, restart, or reconfigure Hermes, its hooks, its launchd
 services or its gateway (out of scope by design: it is a passive observer).
 - Read or write Hermes configuration, secrets or credential stores.
-- Talk to the network in any implementation path, now or planned.
+- Talk to the network anywhere except the configured ntfy origin: no other
+  endpoints, no redirect following, no proxying, no telemetry, no callbacks,
+  no listener.
 
 ## Static analysis (for reviewers)
 
@@ -85,8 +90,12 @@ unittest assert helpers).
 ## Threat model notes for reviewers
 
 - A malicious ledger path (settings control) could point into a sensitive
-directory: the plugin creates 0700 dirs and never deletes, but reviewers
-should treat outbox as a privileged setting (only writable by the operator).
+  directory: the plugin creates 0700 dirs and never deletes, but reviewers
+  should treat outbox as a privileged setting (only writable by the operator).
+- The same applies to ntfy_server, ntfy_topic and the token source settings:
+  a malicious origin would receive alert payloads in full. Only the
+  operator's config may write these settings; the token is never stored by
+  the plugin, only referenced.
 - The quarantine file mirrors the sender's reaper; both sides derive the
 same .bad.jsonl name, so a corrupted line cannot escape the dir.
 - The suppression label includes the profile name and the count only - it is

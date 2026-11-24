@@ -4,6 +4,51 @@ All notable changes to hermes-onthefly are listed here. Style follows the
 conventions of the companion G2H repositories: user-facing behavior first,
 internals after, contract changes called out explicitly.
 
+## [0.2.0] - 2026-11-24
+
+Standalone ntfy delivery: the plugin no longer needs a companion sender to
+be useful. The ledger and the companion G2H mode stay optional. Also fixes
+the three v0.1 contract-review findings (W1 to W3).
+
+- Pluggable notifier with ntfy first: one JSON POST per record (open alert,
+  "Settled: <outcome> (profile)" notice, suppression notice) to the
+  configured origin and topic. Transport mirrors the companion sender's
+  verified constraints: https outside loopback (plain http only to
+  127.0.0.1 or ::1), redirects refused, ProxyHandler({}) with proxy
+  environment variables pinned out, bounded attempts (2) with short backoff
+  and a timeout default of 4 seconds (cap 30).
+- Token handling as a source reference, never a value: ntfy_token_env (a
+  valid identifier NAME of an environment variable, wins over the file) or
+  ntfy_token_file (an absolute PATH, read per send, one line, whitespace
+  stripped). The token is only on the wire in the Authorization header,
+  never in config, argv, records, or logs; readable-token failures degrade
+  that send to one warning.
+- Fail-closed sink gate: profiles plus at least one of (ntfy sink resolved)
+  or (outbox absolute path). No sink, no hooks. With both sinks, every
+  record takes both paths; the ledger keeps reseed/dedupe/suppression
+  counting authority and the ntfy-only shape keeps best-effort memory.
+- Suppression notices work standalone: the over-budget waiter counts per
+  profile and window bucket in memory, and the notice label stays out of
+  dashboard/run-controls vocabulary.
+- New manifest settings documented (ntfy_server, ntfy_topic,
+  ntfy_token_env, ntfy_token_file) and trial env mirrors extended
+  (HERMES_WEBAPP_RUN_ALERTS_NTFY_SERVER, _NTFY_TOPIC, _NTFY_TOKEN_ENV,
+  _NTFY_TOKEN_FILE) with a default topic "hermes-approval-alerts" on the
+  mirror path only.
+- Contract fixes: pre and post payloads tolerate dispatcher-injected extras
+  (turn_id, tool_call_id, optional session_id) by a kwargs catch-all that
+  never copies them; the settled post payload is the union (choice plus
+  optional cancelled, coalesced, decided_by) and choice alone stays the
+  required settle field; clarify fixtures drop turn_id (that hook fires
+  with plain kwargs) and approval fixtures carry session_id. Verified
+  against Hermes v0.23.3 sources; fixtures and loader updated to cite the
+  sites.
+- Tests: 125 tests across the contract, ledger, config and new notifier
+  suites; the notifier suite drives a local loopback fake ntfy server only
+  (no real network; redirect, proxy, token-source-shape and fail-closed
+  matrices included). The hook-contract tests keep their frozen fixture
+  sets.
+
 ## [0.1.0] - 2026-11-24
 
 Initial version. Local-only build: git history only, no remote, no release.

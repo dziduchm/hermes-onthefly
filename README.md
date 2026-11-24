@@ -1,101 +1,112 @@
 # hermes-onthefly
 
-A hooks-only Hermes plugin that alerts your messaging channel when an agent
-wants an approval decision or asks a clarify question, and again when it
-settles - with a budget alerting storm protection, strict redaction, and no
-network I/O inside the plugin itself.
+A hooks-only Hermes plugin that alerts your ntfy server when an agent wants
+an approval decision or asks a clarify question, and again when it settles -
+with budget alerting storm protection, strict redaction, and one bounded
+request per alert. An optional JSONL ledger keeps the same records on disk
+for a companion sender.
 
-Status: v0.1.0, a local-only build (no release, no install instructions for
-strangers); see docs/G2H-RELATIONSHIP.md for what this shares with the
-companion sender repositories.
+Status: v0.2.0, a local-only build (no release); see docs/G2H-RELATIONSHIP.md
+for what it shares with the companion sender repositories in ledger mode.
 
 ## What it does
 
 The plugin registers four standard Hermes hooks and nothing else:
 
 - pre_approval_request - a fresh approval prompt became visible (a coalesced
-follower stays silent; its leader already carries the same prompt);
+  follower stays silent; its leader already carries the same prompt);
 - post_approval_response - that wait settled (the record gets the real
-choice: approve, deny, timeout, cancelled, ...);
+  choice: approve, deny, timeout, cancelled, ...);
 - on_human_input_request - a clarify prompt became visible (the clarify kind
-only; approval double firing, sudo and elicitation stay silent by design);
+  only; approval double firing, sudo and elicitation stay silent by design);
 - on_human_input_resolved - that wait settled (the record gets the real
-outcome string).
+  outcome string).
 
-For every visible waiter it appends one JSONL line to a local alert ledger
-(default name alerts.jsonl) with the fields the alert needs: an opaque dedupe
-key (the derived profile label plus a sha256 prefix), the profile, the kind,
-status pending, the capped label (which is what a chat message would show),
-and the capped reason, command or question. When the wait settles, one extra
-closed record is appended with the real outcome - so a chat reader sees the
-alert, and later sees it resolved, without a rewrite of anything the sender
-may have already POSTed.
+Every visible waiter becomes one alert record. With an ntfy destination the
+record is delivered as one JSON POST (open alert; later a "Settled: ..."
+notice with the real outcome; over-budget waiters become a single suppression
+notice per profile and window). With a ledger outbox the same records are
+appended as JSONL lines. At least one sink must resolve, or the plugin stays
+inert (no hooks registered).
 
 There is a budget: at most 3 alert records per profile per 600 seconds by
 default. A waiter above the budget is not alerted; instead, ONE suppression
-record per profile and window bucket is written (counted once per key), which
-a sender can POST as a summary notice. Waiters never get queued: a contended
-ledger fails the event closed with one log line.
+notice per profile and window bucket is published (counted once per key).
+Waiters never get queued; hook callbacks never block the agent loop.
 
 ## What it does NOT do
 
-- No network access, no webhook, no credential, no secret handling of any
-kind. The chat-side POSTing belongs to a separate sender process (see
-docs/G2H-RELATIONSHIP.md); this plugin only writes the ledger.
 - No subprocess, no shell-outs, no third-party imports. Stdlib only, and the
-ledger lives outside the repo (the plugin never writes in its own directory).
-- No tokens, digests, session ids or expiry fields are copied into records.
-Payload fields are copied per the allowlist in record.py only.
+  plugin never writes inside its own directory.
+- One network surface only: one POST per record to the configured ntfy
+  origin. HTTPS is enforced for anything non-loopback, plain HTTP only for
+  127.0.0.1 or ::1, redirects are refused, proxies are pinned out, attempts
+  are bounded. There are no other endpoints, telemetry, or callbacks.
+- Tokens are read at send time from an environment variable NAME or an
+  absolute file PATH configured in settings - never a raw token in config,
+  argv, or a log line. Records never carry tokens, digests, session ids or
+  expiry fields; payload fields are copied per the allowlist in record.py.
+
+## Standalone installation (ntfy)
+
+1. Copy the plugin directory (plugin.yaml, __init__.py, config.py, hooks.py,
+   record.py, alerts.py, ledger.py, notifier.py) into
+   $HERMES_HOME/plugins/hermes-onthefly/.
+2. Configure it under plugins.entries.hermes-onthefly.settings:
+
+   ```yaml
+   plugins:
+     entries:
+       hermes-onthefly:
+         settings:
+           ntfy_server: https://ntfy.example.net   # loopback http allowed
+           ntfy_topic: hermes-approval-alerts
+           profiles: [main, dev]                   # or the single "*"
+           ntfy_token_env: NTFY_TOKEN_VAR          # optional, NAME of an env var
+           # ntfy_token_file: /etc/ntfy/token      # optional, absolute PATH
+           max_alerts_per_profile: 3
+           alert_window_seconds: 600
+   ```
+
+3. Enable the plugin: `hermes plugins enable hermes-onthefly` (in the same
+   HERMES_HOME), then restart or reload the gateway so the plugin loads.
+4. Verify: the start banner logs one line like "hermes-onthefly ready:
+   profiles=..., budget=..., delivery: ntfy://<host>/<topic>", and the next
+   approval prompt produces a push on the phone.
+
+Malformed settings keep the plugin inert (one warning line, no hooks). Full
+matrix: docs/CONFIG.md.
+
+## Companion mode (ledger plus a sender)
+
+Set outbox to an absolute JSONL ledger path (with or without an ntfy
+destination). The ledger contract is shared with the companion G2H sender
+repositories: cross-process lock, quarantine, prune, and the sender payload
+re-check live in docs/G2H-RELATIONSHIP.md and docs/COMPATIBILITY.md; the
+plugin itself never POSTs the ledger onward.
 
 ## Configuration
 
-Settings are resolved once at plugin load and fail closed. Configure them
-under plugins.entries.hermes-onthefly.settings:
+Settings resolve once at load and fail closed; values are never printed.
+The full reference (tables, the fail-closed matrix, env mirrors, profile
+derivation, label rules) is docs/CONFIG.md. Budget defaults are 3 alerts per
+600 seconds per profile. Environment mirrors (prefix
+HERMES_WEBAPP_RUN_ALERTS_, covering outbox, profiles, ntfy server and topic,
+token source keys) exist for isolated trials only and win entirely over the
+settings block.
 
-```yaml
-plugins:
-  entries:
-    hermes-onthefly:
-      settings:
-        outbox: /srv/hermes/run-alerts/alerts.jsonl   # absolute path, required
-        profiles: [main, dev]                          # or the single "*"
-        max_alerts_per_profile: 3
-        alert_window_seconds: 600
-        public_url: ""                                 # reserved, see docs/CONFIG.md
-        closed_label_suffix: "settle hint"             # optional
-```
-
-- outbox - absolute path of the JSONL alert ledger; missing or relative keeps
-the plugin inert.
-- profiles - allowed served profile names (a yaml list or one comma string);
-empty keeps it inert; the single entry * allows every profile.
-- public_url - reserved for a future link field; empty is the honest default
-(alerts simply have no link), a malformed value keeps the plugin inert.
-- max_alerts_per_profile - default 3.
-- alert_window_seconds - default 600.
-- closed_label_suffix - optional constant appended to alert labels.
-
-Environment mirrors (set on a launchd/launchd-adjacent service or in a trial
-shell) exist for isolated trials only and win entirely over the settings
-block: HERMES_WEBAPP_RUN_ALERTS_OUTBOX and HERMES_WEBAPP_RUN_ALERTS_PROFILES
-(mandatory together), HERMES_WEBAPP_RUN_ALERTS_INTERVAL (accepted and
-ignored), HERMES_WEBAPP_RUN_ALERTS_PUBLIC_URL (dropped when malformed; the
-rest stays enabled in a trial). Full matrix, including what turns the plugin
-inert and where the profile label comes from: docs/CONFIG.md.
-
-## Ledger, redaction, budget
-
-Docs read in this order tell the whole story:
+## Reading order
 
 - docs/CONFIG.md - every setting, the fail-closed matrix, profile
-derivation, label rules.
+  derivation, label rules.
 - docs/COMPATIBILITY.md - the exact v0.23.3 hook payload contracts this
-build is coded and tested against, and what is tolerated on drift.
+  build is coded and tested against, and what is tolerated on drift.
 - docs/G2H-RELATIONSHIP.md - the shared ledger contract with the sender
-repositories, what is deliberately absent here, and the version pin.
-- SECURITY.md - the trust and redaction model, file permissions, what the
-plugin refuses to do.
-- tests/test_contract.py - the hook-contract test that freezes all of it.
+  repositories, display caps, and the version pin.
+- SECURITY.md - the trust and redaction model, file permissions, network
+  surface, what the plugin refuses to do.
+- tests/test_contract.py and tests/test_notifier.py - the hook-contract and
+  ntfy-delivery test suites that freeze all of it.
 
 ## Development
 
