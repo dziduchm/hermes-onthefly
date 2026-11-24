@@ -188,6 +188,22 @@ class ConfigMatrixTests(unittest.TestCase):
                 self._cfg(profiles=["main"], ntfy_server=origin,
                           ntfy_topic="ok"), origin)
 
+    def test_bad_ports_rejected_at_resolution(self):
+        for origin in ("https://ntfy.example.net:0abc",
+                       "https://ntfy.example.net:99999",
+                       "https://ntfy.example.net:0",
+                       "http://127.0.0.1:7f"):
+            self.assertIsNone(
+                self._cfg(profiles=["main"], ntfy_server=origin,
+                          ntfy_topic="ok"), origin)
+        ok = self._cfg(profiles=["main"], ntfy_server="https://ntfy.example.net:443",
+                       ntfy_topic="ok")
+        self.assertIsNotNone(ok)
+        self.assertEqual(ok.ntfy.origin, "https://ntfy.example.net:443")
+        loop = self._cfg(profiles=["main"], ntfy_server="http://127.0.0.1:18765",
+                         ntfy_topic="ok")
+        self.assertIsNotNone(loop)
+
     def test_topic_charset_and_length(self):
         base = {"profiles": ["main"], "ntfy_server": "https://ntfy.example.net"}
         self.assertIsNotNone(self._cfg(**base, ntfy_topic="Ops-Alerts_1"))

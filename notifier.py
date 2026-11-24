@@ -42,6 +42,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from dataclasses import dataclass
+from typing import Protocol
 
 LOG = logging.getLogger("hermes-onthefly")
 
@@ -113,6 +114,16 @@ def parse_ntfy_origin(value) -> str | None:
     if split.query or split.fragment or split.path:
         return None
     if split.scheme == "http" and split.hostname not in HTTP_LOOPBACK_HOSTS:
+        return None
+    # The port must be a usable 1 to 65535 integer: accessing .port raises
+    # ValueError for a syntactically bad one (for example https://host:0abc),
+    # and out-of-range or zero-port origins are rejected at resolution rather
+    # than producing a target that fails on every send.
+    try:
+        port = split.port
+    except ValueError:
+        return None
+    if port is not None and not (1 <= port <= 65535):
         return None
     # Rebuild from the original netloc (which carries the port and, for IPv6,
     # the bracket form) since it contains no credentials at this point.
@@ -201,6 +212,24 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
 
     def redirect_request(self, req, fp, code, msg, headers, newurl):  # noqa: D102
         return None
+
+
+#: The pluggable delivery interface (structural, typing only): any object
+#: with these two methods satisfies it, and NtfyNotifier is the first
+#: implementation. Hooks build one at load time and hand it every
+#: already-gated record; it is expected to log nothing sensitive and never
+#: raise into the caller.
+class Notifier(Protocol):
+
+    def describe(self) -> str:
+        """One redacted destination line for the load banner."""
+        ...
+
+    def deliver(self, record: dict) -> bool:
+        """Deliver one record; False means the bounded attempts all failed
+        (the caller already warned) and the record is left for the next
+        surface."""
+        ...
 
 
 class NtfyNotifier:

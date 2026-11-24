@@ -1,15 +1,18 @@
 """Settings resolution for hermes-onthefly.
 
-Fail closed, mirroring the shipped webapp run-controls gate: the plugin is
-fully inert unless a usable profile allowlist AND at least one delivery sink
-(the optional ledger outbox, or a valid ntfy target) are present, whether
-they arrive through manifest settings or through the trial environment
-mirrors. Any malformed value - a relative outbox path, an empty profile
-list, a non-integer budget or window, a non-http public origin, a non-string
-label suffix, a bad ntfy origin, topic, token source or timeout - leaves the
-whole feature off. Values are never printed in log output; the caller logs
-at most the resolved profile list, the budget shape, the ledger path and the
-redacted ntfy destination.
+The plugin is fully inert unless a usable profile allowlist AND at least one
+delivery sink (the optional ledger outbox, or a valid ntfy target) are
+present, whether they arrive through manifest settings or through the trial
+environment mirrors. A MALFORMED SINK IS DROPPED, not the whole feature: when
+one sink is malformed and the other still resolves, the malformed one is
+discarded with one warning that names it (see ``Config.dropped_sinks``), and
+the plugin arms the remaining sink. The whole feature stays off only when
+both sinks fail, or the profile gate fails, or a non-sink value (profiles,
+budget, window, public origin, label suffix) is malformed. Values are never
+printed in log output; the caller logs at most the resolved profile list, the
+budget shape, the ledger path and the redacted ntfy destination, plus one
+warning per dropped sink that names the sink kind and the reason, never the
+value.
 
 This module stays pure with respect to the filesystem and the network: it
 touches nothing beyond an isabs check on configured paths (the outbox and a
@@ -72,6 +75,10 @@ class Config:
     alert_window_seconds: int
     closed_label_suffix: str
     ntfy: Optional[NtfyTarget] = None
+    #: Reason strings for sinks that were configured but malformed and were
+    #: DROPPED while the other sink still resolved; one warning names each
+    #: drop at load time (reason only, never the malformed value).
+    dropped_sinks: tuple = ()
 
 
 def profiles_from(value: Any) -> tuple:
@@ -102,23 +109,31 @@ def _public_url_ok(value: str) -> bool:
     return scheme in ("http", "https")
 
 
-def _outbox_from_settings(getter: Callable) -> Optional[Path]:
+def _outbox_from_settings(getter: Callable, notes: Optional[list] = None) -> Optional[Path]:
     """The outbox setting: None when unset or empty, a Path when a usable
-    absolute path, None (fail closed, the whole plugin) when malformed."""
+    absolute path. When the value is set but malformed it is DROPPED (one
+    reason note so the caller can warn that this sink was discarded while the
+    other sink may still arm the plugin); a None return with no note means
+    simply unset."""
     raw = getter("outbox")
     if raw is None or (isinstance(raw, str) and not raw.strip()):
         return None
     if not isinstance(raw, str) or not os.path.isabs(raw.strip()):
+        if notes is not None:
+            notes.append("ledger sink dropped: the outbox setting is set but "
+                         "not a usable absolute path")
         return None
     return Path(raw.strip())
 
 
-def _ntfy_from_settings(getter: Callable) -> Optional[NtfyTarget]:
+def _ntfy_from_settings(getter: Callable, notes: Optional[list] = None) -> Optional[NtfyTarget]:
     """The ntfy block: None when both origin and topic are unset. When any
     ntfy setting is present, every one of them must be well formed (the
     origin must parse under notifier.parse_ntfy_origin, the topic under
     parse_ntfy_topic, token sources under their parsers, the timeout under
-    parse_ntfy_timeout) or the whole plugin fails closed."""
+    parse_ntfy_timeout) or the whole sink is DROPPED and a reason note is
+    recorded so the caller can warn that the ntfy sink was discarded while
+    the ledger sink may still arm the plugin."""
     server_raw = getter("ntfy_server")
     topic_raw = getter("ntfy_topic")
 
@@ -126,16 +141,22 @@ def _ntfy_from_settings(getter: Callable) -> Optional[NtfyTarget]:
         return raw is not None and (not isinstance(raw, str) or bool(raw.strip()))
 
     if not has_any(server_raw) and not has_any(topic_raw):
-        return None
+        return None  # simply unset: no note
     origin = notifier.parse_ntfy_origin(server_raw)
     topic = notifier.parse_ntfy_topic(topic_raw)
     if origin is None or topic is None:
+        if notes is not None:
+            notes.append("ntfy sink dropped: a set ntfy setting is malformed "
+                         "(origin or topic)")
         return None
     token_env = notifier.parse_ntfy_token_env(getter("ntfy_token_env", ""))
     token_file = notifier.parse_ntfy_token_file(getter("ntfy_token_file", ""))
     timeout = notifier.parse_ntfy_timeout(
         getter("ntfy_timeout_seconds", notifier.NTFY_DEFAULT_TIMEOUT_SECONDS))
     if token_env is None or token_file is None or timeout is None:
+        if notes is not None:
+            notes.append("ntfy sink dropped: a set ntfy setting is malformed "
+                         "(token source or timeout)")
         return None
     return NtfyTarget(origin=origin, topic=topic, token_env=token_env,
                       token_file=token_file, timeout_seconds=timeout)
@@ -145,12 +166,14 @@ def from_env(env: Any) -> Optional[Config]:
     """The trial gate: profiles required, and at least one delivery sink (the
     outbox env mirror, or a valid ntfy env pair). Malformed ntfy parts are
     DROPPED (the trial stays enabled rather than going inert, matching the
-    shipped gate's trial semantics); budget and window stay at defaults;
-    ``interval`` is accepted and ignored; a malformed public origin is
-    dropped. Returns None when the gate does not open."""
+    shipped gate's trial semantics) and the reason is recorded in
+    ``dropped_sinks`` for the caller's warning; budget and window stay at
+    defaults; ``interval`` is accepted and ignored; a malformed public origin
+    is dropped. Returns None when the gate does not open."""
+    notes: list = []
     outbox_raw = str(env.get(ENV_OUTBOX, "") or "").strip()
     outbox = Path(outbox_raw) if outbox_raw else None
-    ntfy = _ntfy_from_env(env)
+    ntfy = _ntfy_from_env(env, notes)
     if outbox is None and ntfy is None:
         return None
     profiles = profiles_from(env.get(ENV_PROFILES, ""))
@@ -162,13 +185,15 @@ def from_env(env: Any) -> Optional[Config]:
     return Config(outbox=outbox, profiles=profiles, public_url=public_url,
                   max_alerts_per_profile=DEFAULT_MAX_ALERTS_PER_PROFILE,
                   alert_window_seconds=DEFAULT_ALERT_WINDOW_SECONDS,
-                  closed_label_suffix="", ntfy=ntfy)
+                  closed_label_suffix="", ntfy=ntfy,
+                  dropped_sinks=tuple(notes))
 
 
-def _ntfy_from_env(env: Any) -> Optional[NtfyTarget]:
+def _ntfy_from_env(env: Any, notes: Optional[list] = None) -> Optional[NtfyTarget]:
     """The trial ntfy mirror: lenient where the settings gate is strict.
     Missing pieces simply mean no target; malformed ones are dropped instead
-    of turning the whole trial inert (the outbox may still carry it)."""
+    of turning the whole trial inert (the outbox may still carry it), with a
+    reason note so the caller can warn about the discarded sink."""
     server_raw = str(env.get(ENV_NTFY_SERVER, "") or "").strip()
     topic_raw = str(env.get(ENV_NTFY_TOPIC, "") or "").strip()
     token_env_raw = str(env.get(ENV_NTFY_TOKEN_ENV, "") or "").strip()
@@ -183,6 +208,9 @@ def _ntfy_from_env(env: Any) -> Optional[NtfyTarget]:
     token_env = notifier.parse_ntfy_token_env(token_env_raw)
     token_file = notifier.parse_ntfy_token_file(token_file_raw)
     if origin is None or topic is None:
+        if notes is not None:
+            notes.append("ntfy trial sink dropped: a set ntfy mirror setting "
+                         "is malformed (origin or topic)")
         return None
     # A malformed or missing token source degrades to anonymous delivery on
     # the trial path; the settings path is the strict one.
@@ -190,13 +218,17 @@ def _ntfy_from_env(env: Any) -> Optional[NtfyTarget]:
                       token_env=token_env or "", token_file=token_file or "")
 
 def from_settings(getter: Callable) -> Optional[Config]:
-    """The settings gate, strict and fail closed: every value is type-checked
-    against its manifest schema type and any malformed value returns None.
-    ``getter(key, default)`` reads the plugin's resolved settings subtree.
-    ``interval``, when present, is accepted and ignored (kept out of the
-    manifest schema on purpose)."""
-    outbox = _outbox_from_settings(getter)
-    ntfy = _ntfy_from_settings(getter)
+    """The settings gate, strict on the non-sink values (profiles, budget,
+    window, public origin, label suffix): those return None. Each delivery
+    sink is validated on its own and a sink that is configured but malformed
+    is dropped while the other still resolves (``dropped_sinks`` records the
+    reason for the caller's warning); only when BOTH sinks fail does the
+    plugin stay inert. ``getter(key, default)`` reads the plugin's resolved
+    settings subtree. ``interval``, when present, is accepted and ignored
+    (kept out of the manifest schema on purpose)."""
+    notes: list = []
+    outbox = _outbox_from_settings(getter, notes)
+    ntfy = _ntfy_from_settings(getter, notes)
     if outbox is None and ntfy is None:
         return None
     profiles = profiles_from(getter("profiles"))
@@ -221,7 +253,7 @@ def from_settings(getter: Callable) -> Optional[Config]:
     return Config(outbox=outbox, profiles=profiles,
                   public_url=public_url.strip(), max_alerts_per_profile=max_alerts,
                   alert_window_seconds=window, closed_label_suffix=suffix,
-                  ntfy=ntfy)
+                  ntfy=ntfy, dropped_sinks=tuple(notes))
 
 
 def resolve_config(getter: Callable, env: Any = None) -> Optional[Config]:
