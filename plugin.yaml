@@ -1,0 +1,44 @@
+# hermes-onthefly manifest. A general hooks-only observer plugin: no kind key
+# (only documented manifest v2 values), no capabilities, no python dependencies.
+# Fields below are all recognized by the v0.23.3 manifest parser.
+name: hermes-onthefly
+version: 0.1.0
+description: Budgeted, deduped, redacted approval and clarify alert ledger emitter
+license: MIT
+homepage: https://github.com/dziduchm/hermes-onthefly
+tags: [gateway, approvals, alerts, run-controls]
+requires_hermes: ">=0.23.3,<0.25"
+manifest_version: 2
+api_version: 1
+provides_hooks:
+  - pre_approval_request
+  - post_approval_response
+  - on_human_input_request
+  - on_human_input_resolved
+provides_tools: []
+python_dependencies: []
+config_schema:
+  outbox:
+    type: str
+    default: ""
+    description: "Absolute path of the JSONL alert ledger. Empty means the plugin stays inert."
+  profiles:
+    type: list
+    default: []
+    description: "Served profile names allowed to alert (bare ids, or * for all). Empty means inert."
+  public_url:
+    type: str
+    default: ""
+    description: "Optional http(s) origin reserved for a future link field. Malformed means inert."
+  max_alerts_per_profile:
+    type: int
+    default: 3
+    description: "Alert budget per profile per budget window."
+  alert_window_seconds:
+    type: int
+    default: 600
+    description: "Budget window in seconds."
+  closed_label_suffix:
+    type: str
+    default: ""
+    description: "Optional constant suffix appended to alert labels (for example a settle hint)."
