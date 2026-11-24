@@ -1,0 +1,71 @@
+# Relationship to the G2H sender repositories
+
+hermes-onthefly shares its ledger contract with the chat-side sender
+repositories (the "G2H" family: grokbot2hermes v0.1.0 and its successors).
+The sender POSTs ledger alerts to a messaging platform; this plugin produces
+the ledger. The split is deliberate: the plugin never touches network or
+credentials, and the sender never touches Hermes hooks.
+
+## The shared contract (single source of truth)
+
+The v1 alert ledger record, fixed contract items (as implemented by the
+G2H v0.1.0 sender's payload re-check, runalerts/sender.py):
+
+- One JSON object per line; record version v at least 1.
+- Field allowlist union: v, key, profile, kind, run_id, prompt_id,
+session_id, execution_generation, actionable, first_seen_iso_utc,
+expires_london, label, reason, command, question, link, binding_refusal,
+note; plus bookkeeping fields: status, attempts, outcome, closed_iso_utc,
+closed_sent_iso_utc, closed_gave_up_iso_utc, suppressed_count. The plugin
+emits only these; anything else a future sender must add stays sender-side.
+- Kinds: approval, clarify, suppression. Statuses: pending, sent, given_up,
+closed, superseded.
+- Display caps: label 80, reason 300, command 400, question 400; suppression
+labels cap at 300; hard 2 KB per serialized record.
+- Dedupe keys: profile + "|" + 20 hex characters (approval and clarify);
+profile + "|" + window start + "|suppressed" for suppression notices.
+- Prune rules the plugin preserves on its rewrites: records older than 14
+days (first_seen for open records, closed time for closed records, unparseable
+stamps never pruned), at most 5000 records total, oldest dropped first.
+- Cross-process ledger gate: advisory LOCK on the sidecar file (outbox path
+plus .lock, 0600 inside the 0700 ledger dir). The sender holds the same gate
+bounded for its whole load and mutate tick; the plugin takes it NON-BLOCKING
+(callbacks must never wait). Contention fails the event closed with one log
+line, never queues.
+- Corruption reaper: malformed non-object lines quarantine once to
+alerts.bad.jsonl next to the ledger (the same derivation on both sides);
+the sender reaps the same file the same way.
+- File hardening: ledger dir 0700, ledger file 0600, mode preserved across
+rewrites. On Windows both sides rely on the user profile directory ACL; the
+plugin performs no ACL subprocess escalation (SECURITY.md).
+
+## What the plugin deliberately does NOT emit
+
+By design (the emitter that used to ship inside the private webapp layer
+carried more; this hooks-only plugin keeps a leaner, private-data-freer
+contract; a sender that supports those fields simply never sees them):
+
+- expires_london - the London-time expiry stamp (no tz dependency here);
+- link - the dashboard link (public_url is reserved, empty, and not emitted);
+- run_id, prompt_id, session_id, execution_generation, binding_refusal,
+note - work context identity fields, whose absence is the redaction win:
+nothing that could correlate to a private session id leaves the machine
+beyond the opaque 20 hex digest of the dedupe key;
+- minted secrets of any kind, and raw payload fields beyond the allowlist.
+
+## Where this repo sits in the fleet
+
+- grokbot2hermes (public, v0.1.0) - the chat-side sender: reads this ledger,
+takes the gate, POSTs, marks statuses. Its payload re-check REJECTS unknown
+fields, which is why the allowlists above must stay value-for-value equal.
+- hermes-onthefly (this repo) - the hooks-only producer: v0.23.3 hook
+contracts in, allowlisted ledger lines out.
+- A private webapp layer carries the shipped run-controls dashboard and
+gates; if its emitter is later ported, this repo's record builder is the
+contract to extend (not to fork).
+
+Pin honesty: the constants in tests/test_contract.py and the shapes in
+record.py were written against grokbot2hermes v0.1.0 at commit afbe0c2 and
+Hermes at commits caafe538 (v0.23.3 API) and d67bb61 (the emitter that was
+ported). If either moves, docs/COMPATIBILITY.md is the file to re-check
+first, then the fixtures, then the code - in that order, deliberately.

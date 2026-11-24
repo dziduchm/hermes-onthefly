@@ -1,0 +1,69 @@
+# Compatibility contract (hermes-onthefly v0.1 against Hermes v0.23.3)
+
+This build is coded and tested against the v0.23.3 hook payload shapes. The
+contract test (tests/test_contract.py) freezes the construction-site field
+sets; when Hermes adds fields, the callbacks tolerate them (kwargs catch-all)
+and never copy them into records, so the feature keeps working across minor
+payload drift. What this build needs from the host surface fails closed.
+
+## The approval pair
+
+pre_approval_request and post_approval_response, construction sites in
+tools/approval_gateway_wait.py (the gateway wait path builds the site payload
+from the wait state) and tools/approval_context.py (which dispatches the hook
+call and INJECTS the context fields turn_id and tool_call_id on top).
+
+Site fields (the exact set the fixtures hold):
+
+- command, description - the redacted prompt shape;
+- pattern_key, pattern_keys - the matched rule identity (pattern_keys is a
+sequence; order is normalized inside the dedupe key);
+- session_key, surface - the wait's identity;
+- post_approval_response additionally: choice - the settled decision string.
+
+Dispatch extras (injected on the call, tolerated, never stored): turn_id,
+tool_call_id. A coalesced follower carries coalesced: True plus the leader's
+fields; the plugin stays silent for it, because the leader's alert already
+carries the same prompt.
+
+## The human-input pair (clarify branch only)
+
+on_human_input_request and on_human_input_resolved, construction sites in
+tools/human_input_hooks.py and tools/clarify_tool.py (the clarify tool
+supplies prompt and request id).
+
+Clarify-branch site fields (the exact set the fixtures hold):
+
+- kind: "clarify" - the only handled kind;
+- request_id, session_id, session_key, platform - the request identity;
+- prompt - the question text;
+- on_human_input_resolved additionally: outcome - the settled answer string.
+
+Silence rules on this pair (by design, tested): kind "approval" (each
+approval wait double fires on both pairs - the approval pair records it once
+with the approval key), kind "sudo", kind "elicitation", and any future kind
+stay silent here. v0.1 supports the clarify branch only.
+
+## Registration surface (v0.23.3)
+
+- Hooks are registered through ctx.register_hook(name, callback) with the
+four exact names listed in the manifest's provides_hooks; unknown names are
+rejected by the host, so the names in plugin.yaml must stay in sync with the
+code (HOOKS in hooks.py).
+- ctx.on_unload(callback) releases in-memory state at unload or force reload.
+- ctx.get_config(key, default) reads the resolved settings subtree; the
+manifest's config_schema types are the source of truth for the settings
+matrix in docs/CONFIG.md (str, int, list are the only types used).
+- ctx.profile_name is read at callback time on the firing thread; it may be
+empty in contexts without a profile var, and the session-key fallback tier
+covers those (docs/CONFIG.md).
+- Callbacks must never raise into the dispatcher: every callback wraps its
+whole body and logs at most one warning per refused event.
+
+## Version pin
+
+manifest_version: 2 and api_version: 1; requires_hermes ">=0.23.3,<0.25".
+The plugin calls nothing else from the host API. The v0.23.3 payload shapes
+above are re-recorded in tests/fixtures/*.json and frozen in
+tests/test_contract.py; the frozen sets must change together with any
+requires_hermes bump, deliberately, in a reviewed commit.
