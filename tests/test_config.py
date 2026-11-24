@@ -4,9 +4,18 @@ from __future__ import annotations
 
 import logging
 import os
+import tempfile
 import unittest
+from pathlib import Path
 
 import _plugin_loader as boot
+
+#: A path that is absolute on the RUNNING platform. The settings-gate
+#: fixtures use it instead of POSIX-shaped strings: a bare-rooted path like
+#: "/x/alerts.jsonl" is absolute on POSIX but is not a usable absolute path
+#: on Windows (no drive), where the gate fails closed by design. See
+#: docs/CONFIG.md for the rule.
+ABS_OUTBOX = os.path.join(tempfile.gettempdir(), "alerts.jsonl")
 
 
 def env(**values):
@@ -30,9 +39,9 @@ class SettingsGateTests(unittest.TestCase):
         self.assertIsNone(self._resolve({}), "no settings at all must stay inert")
 
     def test_working_settings(self):
-        cfg = self._resolve({"outbox": "/x/alerts.jsonl", "profiles": ["main"]})
+        cfg = self._resolve({"outbox": ABS_OUTBOX, "profiles": ["main"]})
         self.assertIsNotNone(cfg)
-        self.assertEqual(str(cfg.outbox), "/x/alerts.jsonl")
+        self.assertEqual(cfg.outbox, Path(ABS_OUTBOX))
         self.assertEqual(cfg.profiles, ("main",))
         self.assertEqual(cfg.max_alerts_per_profile, 3)
         self.assertEqual(cfg.alert_window_seconds, 600)
@@ -40,36 +49,36 @@ class SettingsGateTests(unittest.TestCase):
         self.assertEqual(cfg.closed_label_suffix, "")
 
     def test_profiles_comma_string(self):
-        cfg = self._resolve({"outbox": "/x/alerts.jsonl",
+        cfg = self._resolve({"outbox": ABS_OUTBOX,
                              "profiles": "main, staging ,main"})
         self.assertEqual(cfg.profiles, ("main", "staging"))
 
     def test_profiles_star_wildcard(self):
-        cfg = self._resolve({"outbox": "/x/alerts.jsonl", "profiles": ["*"]})
+        cfg = self._resolve({"outbox": ABS_OUTBOX, "profiles": ["*"]})
         self.assertEqual(cfg.profiles, ("*",))
 
     def test_fail_closed_matrix(self):
         bad_settings = [
             {},                                                     # nothing
-            {"outbox": "/x/alerts.jsonl"},                          # profiles missing
-            {"outbox": "/x/alerts.jsonl", "profiles": []},          # empty allowlist
-            {"outbox": "/x/alerts.jsonl", "profiles": ""},          # empty string
+            {"outbox": ABS_OUTBOX},                                 # profiles missing
+            {"outbox": ABS_OUTBOX, "profiles": []},                 # empty allowlist
+            {"outbox": ABS_OUTBOX, "profiles": ""},                 # empty string
             {"outbox": "relative/alerts.jsonl", "profiles": ["m"]},  # relative path
             {"outbox": None, "profiles": ["main"]},                 # wrong type outbox
-            {"outbox": "/x/alerts.jsonl", "profiles": [4]},         # wrong type entries
-            {"outbox": "/x/alerts.jsonl", "profiles": "main",
+            {"outbox": ABS_OUTBOX, "profiles": [4]},                # wrong type entries
+            {"outbox": ABS_OUTBOX, "profiles": "main",
              "max_alerts_per_profile": "3"},                        # wrong type int
-            {"outbox": "/x/alerts.jsonl", "profiles": "main",
+            {"outbox": ABS_OUTBOX, "profiles": "main",
              "max_alerts_per_profile": 0},                          # below 1
-            {"outbox": "/x/alerts.jsonl", "profiles": "main",
+            {"outbox": ABS_OUTBOX, "profiles": "main",
              "alert_window_seconds": True},                         # bool is not int
-            {"outbox": "/x/alerts.jsonl", "profiles": "main",
+            {"outbox": ABS_OUTBOX, "profiles": "main",
              "alert_window_seconds": 0},                            # below 1
-            {"outbox": "/x/alerts.jsonl", "profiles": "main",
+            {"outbox": ABS_OUTBOX, "profiles": "main",
              "public_url": "ftp://host"},                            # wrong scheme
-            {"outbox": "/x/alerts.jsonl", "profiles": "main",
+            {"outbox": ABS_OUTBOX, "profiles": "main",
              "public_url": "not-a-url"},                             # no scheme
-            {"outbox": "/x/alerts.jsonl", "profiles": "main",
+            {"outbox": ABS_OUTBOX, "profiles": "main",
              "closed_label_suffix": 5},                              # wrong type suffix
         ]
         for settings in bad_settings:
@@ -77,12 +86,12 @@ class SettingsGateTests(unittest.TestCase):
                 self.assertIsNone(self._resolve(settings))
 
     def test_interval_setting_ignored(self):
-        cfg = self._resolve({"outbox": "/x/alerts.jsonl", "profiles": ["main"],
+        cfg = self._resolve({"outbox": ABS_OUTBOX, "profiles": ["main"],
                              "interval": "not-even-a-number"})
         self.assertIsNotNone(cfg, "interval must stay accepted and ignored")
 
     def test_public_url_optional_https(self):
-        cfg = self._resolve({"outbox": "/x/alerts.jsonl", "profiles": ["main"],
+        cfg = self._resolve({"outbox": ABS_OUTBOX, "profiles": ["main"],
                              "public_url": "https://dashboard.example"})
         self.assertEqual(cfg.public_url, "https://dashboard.example")
 
@@ -102,18 +111,18 @@ class SettingsGateTests(unittest.TestCase):
         self.assertNotIn("alerts.jsonl", cfg.dropped_sinks[0])
 
     def test_malformed_ntfy_dropped_other_sink_arms(self):
-        cfg = self._resolve({"outbox": "/x/alerts.jsonl", "profiles": ["main"],
+        cfg = self._resolve({"outbox": ABS_OUTBOX, "profiles": ["main"],
                              "ntfy_server": "https://ntfy.example.net",
                              "ntfy_topic": "bad topic"})
         self.assertIsNotNone(cfg)
-        self.assertEqual(str(cfg.outbox), "/x/alerts.jsonl")
+        self.assertEqual(cfg.outbox, Path(ABS_OUTBOX))
         self.assertIsNone(cfg.ntfy)
         self.assertEqual(len(cfg.dropped_sinks), 1)
         self.assertIn("ntfy", cfg.dropped_sinks[0])
         self.assertNotIn("bad topic", cfg.dropped_sinks[0])
 
     def test_malformed_ntfy_token_source_or_timeout_dropped(self):
-        base = {"outbox": "/x/alerts.jsonl", "profiles": ["main"],
+        base = {"outbox": ABS_OUTBOX, "profiles": ["main"],
                 "ntfy_server": "https://ntfy.example.net", "ntfy_topic": "ok"}
         cfg = self._resolve(dict(base, ntfy_timeout_seconds=99))
         self.assertIsNotNone(cfg)
@@ -152,7 +161,7 @@ class SettingsGateTests(unittest.TestCase):
         self.assertEqual(cfg.dropped_sinks, ())
 
     def test_config_is_frozen(self):
-        cfg = self._resolve({"outbox": "/x/alerts.jsonl", "profiles": ["main"]})
+        cfg = self._resolve({"outbox": ABS_OUTBOX, "profiles": ["main"]})
         with self.assertRaises(Exception):
             cfg.profiles = ("other",)
 
@@ -259,7 +268,7 @@ class EnvGateTests(unittest.TestCase):
                      HERMES_WEBAPP_RUN_ALERTS_PROFILES="main")
         cfg = self.config.resolve_config(
             lambda key, default=None: ok_settings.get(key, default), env=mirror)
-        self.assertEqual(str(cfg.outbox), "/env/alerts.jsonl")
+        self.assertEqual(cfg.outbox, Path("/env/alerts.jsonl"))
 
 
 class RegisterSinkDropWarningTests(unittest.TestCase):
@@ -292,7 +301,7 @@ class RegisterSinkDropWarningTests(unittest.TestCase):
         self.assertEqual(len(ctx.unload_callbacks), 1)
 
     def test_clean_settings_no_drop_warning(self):
-        ctx = self._ctx(outbox="/x/alerts.jsonl")
+        ctx = self._ctx(outbox=ABS_OUTBOX)
         with self.assertLogs("hermes-onthefly", level="INFO") as captured:
             self.plugin.register(ctx)
         warnings = [record.getMessage() for record in captured.records

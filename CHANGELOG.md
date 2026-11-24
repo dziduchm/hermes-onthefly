@@ -4,6 +4,21 @@ All notable changes to hermes-onthefly are listed here. Style follows the
 conventions of the companion G2H repositories: user-facing behavior first,
 internals after, contract changes called out explicitly.
 
+## [Unreleased]
+
+Fixes for the first red CI run on the private mirror (run 45444238029,
+pushed SHA 515f2f4). No version bump, no tag move: these ride with the next
+release decision.
+
+- Windows: the absolute-path gate (outbox ledger sink, ntfy_token_file)
+  now uses pathlib's is_absolute() instead of os.path.isabs(). On Windows
+  os.path.isabs() accepted bare-rooted paths like /x/alerts.jsonl until
+  CPython 3.13 and rejects them since, so the gate's verdict flipped with
+  the interpreter version (Windows 3.11 and 3.14 disagreed in CI);
+  is_absolute() gives one answer everywhere and rejects drive-dependent
+  paths. On Windows an outbox or token file must now name a drive or a UNC
+  share, which the old gate never guaranteed. Recorded in docs/CONFIG.md.
+
 ## [0.2.1] - 2026-11-24
 
 Follow-up to v0.2.0 after the contract review. The plugin stays a standalone

@@ -42,6 +42,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Protocol
 
 LOG = logging.getLogger("hermes-onthefly")
@@ -166,7 +167,11 @@ def parse_ntfy_token_file(value) -> str | None:
     path = value.strip()
     if not path:
         return ""
-    if not os.path.isabs(path):
+    # Absolute for the running platform, same rule as the outbox: pathlib's
+    # is_absolute(), whose answer is stable across supported interpreters and
+    # rejects drive dependent paths on Windows (os.path.isabs used to accept
+    # a bare rooted path like "/x/token" there until 3.13).
+    if not Path(path).is_absolute():
         return None
     return path
 
