@@ -59,7 +59,7 @@ Clarify-branch site fields (the exact set the fixtures hold):
 Silence rules on this pair (by design, tested): kind "approval" (each
 approval wait double fires on both pairs - the approval pair records it once
 with the approval key), kind "sudo", kind "elicitation", and any future kind
-stay silent here. v0.1 supports the clarify branch only.
+stay silent here. This plugin supports the clarify branch only.
 
 ## Registration surface (v0.23.3)
 
