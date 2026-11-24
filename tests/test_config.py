@@ -2,6 +2,7 @@
 matrix against the manifest schema types, and the trial environment mirrors."""
 from __future__ import annotations
 
+import logging
 import os
 import unittest
 
@@ -84,6 +85,71 @@ class SettingsGateTests(unittest.TestCase):
         cfg = self._resolve({"outbox": "/x/alerts.jsonl", "profiles": ["main"],
                              "public_url": "https://dashboard.example"})
         self.assertEqual(cfg.public_url, "https://dashboard.example")
+
+    def test_malformed_outbox_dropped_other_sink_arms(self):
+        cfg = self._resolve({"outbox": "relative/alerts.jsonl",
+                             "profiles": ["main"],
+                             "ntfy_server": "https://ntfy.example.net",
+                             "ntfy_topic": "ops-alerts"})
+        self.assertIsNotNone(cfg,
+                             "a malformed sink drops that sink, not the feature")
+        self.assertIsNone(cfg.outbox)
+        self.assertIsNotNone(cfg.ntfy)
+        self.assertEqual(len(cfg.dropped_sinks), 1)
+        self.assertIn("ledger", cfg.dropped_sinks[0])
+        self.assertNotIn("relative", cfg.dropped_sinks[0],
+                         "a dropped-sink note names the sink and reason, never the value")
+        self.assertNotIn("alerts.jsonl", cfg.dropped_sinks[0])
+
+    def test_malformed_ntfy_dropped_other_sink_arms(self):
+        cfg = self._resolve({"outbox": "/x/alerts.jsonl", "profiles": ["main"],
+                             "ntfy_server": "https://ntfy.example.net",
+                             "ntfy_topic": "bad topic"})
+        self.assertIsNotNone(cfg)
+        self.assertEqual(str(cfg.outbox), "/x/alerts.jsonl")
+        self.assertIsNone(cfg.ntfy)
+        self.assertEqual(len(cfg.dropped_sinks), 1)
+        self.assertIn("ntfy", cfg.dropped_sinks[0])
+        self.assertNotIn("bad topic", cfg.dropped_sinks[0])
+
+    def test_malformed_ntfy_token_source_or_timeout_dropped(self):
+        base = {"outbox": "/x/alerts.jsonl", "profiles": ["main"],
+                "ntfy_server": "https://ntfy.example.net", "ntfy_topic": "ok"}
+        cfg = self._resolve(dict(base, ntfy_timeout_seconds=99))
+        self.assertIsNotNone(cfg)
+        self.assertIsNone(cfg.ntfy)
+        self.assertIn("timeout", " ".join(cfg.dropped_sinks))
+        cfg = self._resolve(dict(base, ntfy_token_file="relative.txt"))
+        self.assertIsNotNone(cfg)
+        self.assertIsNone(cfg.ntfy)
+        self.assertIn("token source", " ".join(cfg.dropped_sinks))
+
+    def test_both_sinks_malformed_stays_inert(self):
+        self.assertIsNone(
+            self._resolve({"outbox": "relative/alerts.jsonl", "profiles": ["main"],
+                           "ntfy_server": "https://ntfy.example.net",
+                           "ntfy_topic": "bad topic"}),
+            "with no sink resolving the plugin stays inert")
+
+    def test_env_malformed_ntfy_mirror_records_drop_note(self):
+        mirror = env(HERMES_WEBAPP_RUN_ALERTS_OUTBOX="/x/alerts.jsonl",
+                     HERMES_WEBAPP_RUN_ALERTS_PROFILES="main",
+                     HERMES_WEBAPP_RUN_ALERTS_NTFY_SERVER="http://ntfy.example.net",
+                     HERMES_WEBAPP_RUN_ALERTS_NTFY_TOPIC="trial-topic")
+        cfg = self.config.resolve_config(lambda key, default=None: None, env=mirror)
+        self.assertIsNotNone(cfg)
+        self.assertIsNone(cfg.ntfy)
+        self.assertEqual(len(cfg.dropped_sinks), 1)
+        self.assertIn("ntfy", cfg.dropped_sinks[0])
+
+    def test_env_no_malformed_sinks_no_notes(self):
+        mirror = env(HERMES_WEBAPP_RUN_ALERTS_OUTBOX="/x/alerts.jsonl",
+                     HERMES_WEBAPP_RUN_ALERTS_PROFILES="main",
+                     HERMES_WEBAPP_RUN_ALERTS_NTFY_SERVER="http://127.0.0.1:18765",
+                     HERMES_WEBAPP_RUN_ALERTS_NTFY_TOPIC="trial-topic")
+        cfg = self.config.resolve_config(lambda key, default=None: None, env=mirror)
+        self.assertIsNotNone(cfg)
+        self.assertEqual(cfg.dropped_sinks, ())
 
     def test_config_is_frozen(self):
         cfg = self._resolve({"outbox": "/x/alerts.jsonl", "profiles": ["main"]})
@@ -194,6 +260,45 @@ class EnvGateTests(unittest.TestCase):
         cfg = self.config.resolve_config(
             lambda key, default=None: ok_settings.get(key, default), env=mirror)
         self.assertEqual(str(cfg.outbox), "/env/alerts.jsonl")
+
+
+class RegisterSinkDropWarningTests(unittest.TestCase):
+    """The hooks-level tier of F1: when one sink is dropped while the other
+    resolves, load logs exactly one warning per dropped sink (naming sink and
+    reason, never a value) and the remaining sink still arms the hooks."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.plugin = boot.load_plugin()
+
+    def _ctx(self, **settings):
+        return boot.FakeCtx({
+            "outbox": "relative/alerts.jsonl",
+            "profiles": ["main"],
+            "ntfy_server": "http://127.0.0.1:18765",
+            "ntfy_topic": "trial-topic",
+        } | settings)
+
+    def test_dropped_sink_warns_and_remaining_sink_arms(self):
+        ctx = self._ctx()
+        with self.assertLogs("hermes-onthefly", level="WARNING") as captured:
+            self.plugin.register(ctx)
+        joined = " | ".join(captured.output)
+        self.assertIn("ledger", joined)
+        self.assertIn("dropped", joined)
+        self.assertNotIn("relative", joined, "the malformed value is never logged")
+        self.assertIn("pre_approval_request", ctx.hooks)
+        self.assertIn("on_human_input_request", ctx.hooks)
+        self.assertEqual(len(ctx.unload_callbacks), 1)
+
+    def test_clean_settings_no_drop_warning(self):
+        ctx = self._ctx(outbox="/x/alerts.jsonl")
+        with self.assertLogs("hermes-onthefly", level="INFO") as captured:
+            self.plugin.register(ctx)
+        warnings = [record.getMessage() for record in captured.records
+                    if record.levelno >= logging.WARNING]
+        self.assertEqual(warnings, [], "no drops, no warning: only the ready info line")
+        self.assertIn("pre_approval_request", ctx.hooks)
 
 
 class ProfileParsingTests(unittest.TestCase):

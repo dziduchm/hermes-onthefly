@@ -74,8 +74,10 @@ Waiters never get queued; hook callbacks never block the agent loop.
    profiles=..., budget=..., delivery: ntfy://<host>/<topic>", and the next
    approval prompt produces a push on the phone.
 
-Malformed settings keep the plugin inert (one warning line, no hooks). Full
-matrix: docs/CONFIG.md.
+Malformed non-sink settings keep the plugin inert (one warning line, no
+hooks). A malformed single sink (one delivery path) is dropped with one
+warning naming it, and the other sink still arms the plugin. Full matrix:
+docs/CONFIG.md.
 
 ## Companion mode (ledger plus a sender)
 
@@ -87,10 +89,10 @@ plugin itself never POSTs the ledger onward.
 
 ## Configuration
 
-Settings resolve once at load and fail closed; values are never printed.
-The full reference (tables, the fail-closed matrix, env mirrors, profile
-derivation, label rules) is docs/CONFIG.md. Budget defaults are 3 alerts per
-600 seconds per profile. Environment mirrors (prefix
+Settings resolve once at load and fail closed on non-sink values; values are
+never printed. The full reference (tables, the fail-closed matrix, env
+mirrors, profile derivation, label rules) is docs/CONFIG.md. Budget defaults
+are 3 alerts per 600 seconds per profile. Environment mirrors (prefix
 HERMES_WEBAPP_RUN_ALERTS_, covering outbox, profiles, ntfy server and topic,
 token source keys) exist for isolated trials only and win entirely over the
 settings block.

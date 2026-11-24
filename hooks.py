@@ -39,7 +39,7 @@ from datetime import datetime
 from typing import Any, Optional
 
 from . import alerts, config, ledger, record
-from .notifier import NtfyNotifier
+from .notifier import Notifier, NtfyNotifier
 
 LOG = logging.getLogger("hermes-onthefly")
 
@@ -71,7 +71,7 @@ class Runtime:
     retry."""
 
     cfg: config.Config
-    notifier: Optional[NtfyNotifier] = None
+    notifier: Optional[Notifier] = None
     alerted: set = field(default_factory=set)
     closed: set = field(default_factory=set)
     context: dict = field(default_factory=dict)
@@ -340,6 +340,9 @@ def register(ctx) -> None:
                     "allowlist and at least one delivery sink (an absolute "
                     "outbox path, or a valid ntfy server and topic) to enable")
         return
+    for note in cfg.dropped_sinks:
+        LOG.warning("hermes-onthefly: %s; the configured remaining sink "
+                    "(if any) still arms", note)
     runtime = Runtime(cfg, notifier=NtfyNotifier(cfg.ntfy) if cfg.ntfy else None)
 
     def profile_source():

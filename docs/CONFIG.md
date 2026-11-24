@@ -1,9 +1,14 @@
 # Configuration reference (hermes-onthefly v0.2)
 
 Settings resolve once at plugin load, fail closed, and are type-checked
-against the manifest's config_schema. Anything malformed keeps the feature
-inert; values are never printed in log output (the start banner logs the
-derived profile list, the budget shape and the delivery destinations).
+against the manifest's config_schema. A malformed NON-SINK value (profiles,
+budget, window, public origin, label suffix) keeps the feature inert; a
+malformed SINK (one delivery path) drops that sink only, with one warning
+naming it, and the other sink still arms the plugin - the feature goes inert
+only when both sinks fail or the profile gate fails. Values are never
+printed in log output (the start banner logs the derived profile list, the
+budget shape, the delivery destinations and, when a sink was dropped, one
+warning naming sink and reason - never a value).
 
 ## The settings block
 
@@ -16,10 +21,10 @@ plugins.entries.hermes-onthefly.settings in the Hermes config:
 | ntfy_topic | str | "" (no ntfy sink) | Topic name: 1 to 64 characters of letters, digits, underscore or hyphen. |
 | ntfy_token_env | str | "" | Optional NAME of an environment variable holding an ntfy token. Must be a valid python identifier, never the token value itself. Wins over ntfy_token_file when both are set. Read at send time, used only on the wire, never logged. |
 | ntfy_token_file | str | "" | Optional absolute PATH of a file holding an ntfy token (one line, trailing whitespace stripped). A relative path fails closed. Read at send time, used only on the wire, never logged. |
-| outbox | str | "" (no ledger sink) | Absolute path of the JSONL alert ledger (companion mode). Relative paths fail closed: the plugin would otherwise depend on the gateway process's working directory. |
+| outbox | str | "" (no ledger sink) | Absolute path of the JSONL alert ledger (companion mode). Relative paths are dropped rather than kept: the plugin would otherwise depend on the gateway process's working directory. |
 | max_alerts_per_profile | int | 3 | Alert budget per profile per window. Values below 1 fail closed. |
 | alert_window_seconds | int | 600 | Budget window in seconds. Values below 1 fail closed. |
-| public_url | str | "" | Reserved for a future link field. Empty is the honest default (alerts render without any link). A value must start with http:// or https://; anything else keeps the plugin inert on the settings path. |
+| public_url | str | "" | Reserved for a future link field. Empty is the honest default (alerts render without any link). A value must start with http:// or https://; anything else keeps the plugin inert on the settings path (the trial mirror keeps the trial on: see the mirrors section). |
 | closed_label_suffix | str | "" | Optional constant appended to alert labels in parentheses (for example a settle hint). Caps apply after the append. |
 | interval | - | - | Accepted and ignored by design. It is NOT in the manifest schema: a typo'd interval cannot silently change alerting. |
 
@@ -36,20 +41,27 @@ type checks:
 With both sinks set, every record takes both paths (one POST plus one
 ledger line). Tokens are optional: without one the request is anonymous.
 
-Everything else in this table also turns the plugin inert (no hooks, no
-writes, one warning line at load):
+These turn the plugin inert (no hooks, no writes, one warning line at load):
 
 - profiles missing, empty, or holding non-string entries;
-- ntfy_server set but not a bare origin, scheme-forbidden, or not a string;
-- ntfy_topic set but outside the topic grammar, or not a string;
-- ntfy_token_env set but not a valid identifier, or not a string;
-- ntfy_token_file set but relative or not a string;
-- outbox set but missing, empty, relative, or not a string;
-- both sinks unset: inert (a sinkless plugin would silently drop events);
 - max_alerts_per_profile not an int (a string or bool fails), below 1;
 - alert_window_seconds not an int, below 1;
 - public_url set but not http(s);
-- closed_label_suffix not a string.
+- closed_label_suffix not a string;
+- both sinks unset: inert (a sinkless plugin would silently drop events), or
+  both sinks set but malformed.
+
+A configured-but-malformed SINGLE sink, with the other sink still valid, does
+NOT turn the feature inert: the malformed sink is dropped and load logs one
+warning naming the sink and the reason, never the value (the shipped gate's
+"arm what resolves" semantics):
+
+- ntfy_server set but not a bare origin, scheme-forbidden, a bad port, or not
+  a string;
+- ntfy_topic set but outside the topic grammar, or not a string;
+- ntfy_token_env set but not a valid identifier, or not a string;
+- ntfy_token_file set but relative or not a string;
+- outbox set but relative, or not a string.
 
 Token sources must also resolve at load time in name only: the env NAME is
 never sampled at load (the value is read per send), and the file PATH must
