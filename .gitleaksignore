@@ -1,0 +1,15 @@
+# Documented gitleaks false positives, one exact fingerprint per line
+# (format: commit:file:rule:startline). A fingerprint is pinned to the exact
+# historical finding, so any NEW or CHANGED finding in this repo still fails
+# the scan. Do not add file-of-pattern entries here.
+#
+# tests/test_notifier.py lines 324 and 334 in the notifier commit hold
+# invented token literals used by the delivery tests to assert that the
+# Authorization header carries Bearer <value> and that token values never
+# reach warnings or the ledger. They are fictional strings defined and
+# consumed inside the test process (the fake server runs on loopback in the
+# same process); no real ntfy server or account is addressed by them.
+# Confirmed by the full-history scan introduced with the secrets-job fix in
+# .github/workflows/ci.yml.
+1d9eb5dd75060f132754e4cca163dd45f22414e1:tests/test_notifier.py:generic-api-key:324
+1d9eb5dd75060f132754e4cca163dd45f22414e1:tests/test_notifier.py:generic-api-key:334

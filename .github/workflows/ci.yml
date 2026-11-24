@@ -10,10 +10,9 @@ on:
   push:
     branches: [main]
   pull_request:
-# Least privilege: the workflow token gets contents read only; the single
-# widened scope (pull-requests write) is granted on the secrets job alone,
-# because gitleaks-action comments on PRs when a pull_request scan finds a
-# leak.
+# Least privilege: the workflow token gets contents read only, end to end:
+# the secret scan runs a checksum-verified gitleaks binary over the fetched
+# history and needs no GITHUB_TOKEN, no PR comments and no SARIF upload.
 permissions:
   contents: read
 
@@ -80,19 +79,39 @@ jobs:
   secrets:
     runs-on: ubuntu-latest
     permissions:
-      # A job-level block replaces the inherited workflow set, so contents
-      # read is restated for the fetch-depth 0 checkout. pull-requests write
-      # exists only because gitleaks-action v2.3.9 (GITLEAKS_ENABLE_COMMENTS
-      # defaults true) POSTs a PR review comment via the Octokit pulls API
-      # when a pull_request scan finds a leak.
+      # Read-only: the scan runs a checksum-verified gitleaks release binary
+      # and needs no GITHUB_TOKEN, no SARIF upload and no PR comments.
       contents: read
-      pull-requests: write
     steps:
       - name: Check out full history
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           fetch-depth: 0
-      - name: Gitleaks full-history scan (default rules, empty allowlist)
-        uses: gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7 # v2.3.9
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Install pinned gitleaks v8.24.3 (checksum-verified)
+        # gitleaks-action derives a commit range for push and pull_request
+        # events ("<before>^..<head>"): on this repository's push of
+        # 515f2f4 the range started at the root commit, git answered
+        # "fatal: ambiguous argument '96e340b...^..515f2f4...': unknown
+        # revision", gitleaks reported only a partial scan of zero commits
+        # and the job went red without scanning anything. Any push whose
+        # "before" commit is not an ancestor of the head (force push, or a
+        # lost scan state) would fail the same way. This job therefore runs
+        # the pinned release binary over the complete history instead of
+        # trusting a range; the sha256 is from gitleaks_8.24.3_checksums.txt
+        # in the same release.
+        run: |
+          curl -fsSL --retry 3 -o "${{ runner.temp }}/gitleaks.tar.gz" \
+            https://github.com/gitleaks/gitleaks/releases/download/v8.24.3/gitleaks_8.24.3_linux_x64.tar.gz
+          echo "9991e0b2903da4c8f6122b5c3186448b927a5da4deef1fe45271c3793f4ee29c  ${{ runner.temp }}/gitleaks.tar.gz" | sha256sum --check -
+          tar -xzf "${{ runner.temp }}/gitleaks.tar.gz" -C "${{ runner.temp }}" gitleaks
+      - name: Gitleaks full-history scan (default rules, every ref)
+        # --all covers every ref of the depth-0 checkout (branches and
+        # tags); --no-merges skips only merge-commit diffs, and this
+        # repository's history is linear, so every content-carrying commit
+        # is scanned. The repo-root .gitleaksignore ignores two exact
+        # historical fingerprints (invented token literals inside the
+        # notifier delivery tests, see that file for the reasoning); every
+        # other finding fails this job with exit-code 2.
+        run: >
+          "${{ runner.temp }}/gitleaks" detect --redact -v --exit-code=2
+          --log-opts="--no-merges --all"
