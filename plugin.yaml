@@ -2,8 +2,8 @@
 # (only documented manifest v2 values), no capabilities, no python dependencies.
 # Fields below are all recognized by the v0.23.3 manifest parser.
 name: hermes-onthefly
-version: 0.1.0
-description: Budgeted, deduped, redacted approval and clarify alert ledger emitter
+version: 0.2.0
+description: Budgeted, deduped, redacted approval and clarify alerts with a pluggable notifier (ntfy first) and an optional ledger
 license: MIT
 homepage: https://github.com/dziduchm/hermes-onthefly
 tags: [gateway, approvals, alerts, run-controls]
@@ -21,7 +21,7 @@ config_schema:
   outbox:
     type: str
     default: ""
-    description: "Absolute path of the JSONL alert ledger. Empty means the plugin stays inert."
+    description: "Optional absolute path of the JSONL alert ledger (companion mode). Empty means no ledger."
   profiles:
     type: list
     default: []
@@ -30,6 +30,26 @@ config_schema:
     type: str
     default: ""
     description: "Optional http(s) origin reserved for a future link field. Malformed means inert."
+  ntfy_server:
+    type: str
+    default: ""
+    description: "ntfy server origin. https for anything non-loopback; plain http only for 127.0.0.1 or ::1. Malformed means inert."
+  ntfy_topic:
+    type: str
+    default: ""
+    description: "ntfy topic: 1 to 64 characters of [A-Za-z0-9_-]. Malformed means inert."
+  ntfy_token_env:
+    type: str
+    default: ""
+    description: "Optional environment variable NAME holding an ntfy token. Never the token value itself. Wins over ntfy_token_file when both are set."
+  ntfy_token_file:
+    type: str
+    default: ""
+    description: "Optional absolute file PATH holding an ntfy token (read at send time). Never the token value itself."
+  ntfy_timeout_seconds:
+    type: int
+    default: 4
+    description: "Per-attempt delivery timeout in seconds, 1 to 30. Out of range means inert."
   max_alerts_per_profile:
     type: int
     default: 3
