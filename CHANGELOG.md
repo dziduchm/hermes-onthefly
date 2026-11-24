@@ -18,6 +18,13 @@ release decision.
   is_absolute() gives one answer everywhere and rejects drive-dependent
   paths. On Windows an outbox or token file must now name a drive or a UNC
   share, which the old gate never guaranteed. Recorded in docs/CONFIG.md.
+- CI: the secrets job scans the complete history with a checksum-verified
+  pinned gitleaks binary instead of gitleaks-action's derived range scan,
+  which failed outright when the range started at the root commit and
+  scanned zero commits. The full scan's only two findings are invented
+  token literals inside the notifier delivery tests; they are pinned as
+  exact fingerprint entries in .gitleaksignore with their reasoning, and
+  anything new still fails the job.
 
 ## [0.2.1] - 2026-11-24
 
