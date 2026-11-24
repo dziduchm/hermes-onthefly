@@ -64,7 +64,7 @@ clarify (the pair also sees it; the human-input branch records it once with
 a clarify key). The question lands as an alert record; when the answer is
 chosen, on_human_input_resolved appends the closed record with the real
 outcome string, exactly like a deny. A sudo or elicitation prompt stays
-silent on this pair by design: v0.1 alerts approvals and clarifies only.
+silent on this pair by design: this plugin alerts approvals and clarifies only.
 
 ## 5. The daily flow, summarized
 

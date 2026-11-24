@@ -162,10 +162,10 @@ class ContractTests(unittest.TestCase):
     # dispatch extras and unknown fields
     # ------------------------------------------------------------------
     def test_dispatch_injected_fields_tolerated_not_copied(self):
-        """v0.23.3 dispatch adds turn_id and tool_call_id (unconditionally)
-        and session_id (when set) on both approval events; the plugin
-        tolerates, and never stores, any field the record allowlist does not
-        name."""
+        """v0.23.3 dispatch adds turn_id, tool_call_id and
+        telemetry_schema_version (unconditionally) and session_id (when set)
+        on both approval events; the plugin tolerates, and never stores, any
+        field the record allowlist does not name."""
         self.ctx.hooks["pre_approval_request"](
             **boot.v0233_pre_payload(command="cmd-x"))
         record = self._all()[0]

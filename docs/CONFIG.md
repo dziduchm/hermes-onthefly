@@ -121,7 +121,7 @@ summary sentence naming the profile and the count.
 
 One HTTP request per record, nothing else ever leaves the process:
 
-- POST <ntfy_server>/<topic> with a JSON body of title and message only;
+- POST to the bare ntfy_server origin with a JSON body of topic, title and message;
 - no redirects followed (a 3xx is a failed attempt), no proxies (ProxyHandler({}),
   proxy environment variables ignored), bounded attempts with short backoff
   and a configured timeout (default 4 seconds, cap 30);

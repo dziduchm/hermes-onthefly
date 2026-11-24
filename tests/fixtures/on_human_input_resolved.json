@@ -5,6 +5,6 @@
   "session_key": "main|prod:abc123",
   "platform": "telegram",
   "prompt": "Use the staging or production database?",
-  "telemetry_schema_version": 1,
+  "telemetry_schema_version": "hermes.observer.v1",
   "outcome": "used staging"
 }
