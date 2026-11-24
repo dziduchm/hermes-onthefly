@@ -1,0 +1,98 @@
+# Continuous integration for hermes-onthefly: lint, the unittest matrix with
+# the v0.23.3 hook-contract suite, a byte scan for em/en dashes on every
+# tracked file, and a full-history secret scan. Every "uses:" step is pinned
+# to a full 40-char commit SHA with the resolved tag named in a comment (no
+# floating @vN refs). The lint pip install runs with --require-hashes against
+# the hash-locked closure in requirements-ruff.txt, generated from
+# requirements-ruff.in with pip-compile --generate-hashes.
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+# Least privilege: the workflow token gets contents read only; the single
+# widened scope (pull-requests write) is granted on the secrets job alone,
+# because gitleaks-action comments on PRs when a pull_request scan finds a
+# leak.
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - name: Set up Python
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: "3.12"
+      - name: Install hash-locked ruff (development-only linter)
+        run: python -m pip install --require-hashes -r requirements-ruff.txt
+      - name: Lint plugin modules, tests and scripts (rules E, F, W)
+        run: ruff check . tests/ .github/scripts/
+
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        # The plugin declares requires-python >= 3.11 (the Hermes plugin API
+        # pin), so unlike the companion repos there is no 3.9 leg. ubuntu
+        # carries the full range; macos and windows carry the lowest and the
+        # highest pins. Windows runs the msvcrt gate path with the same
+        # suite; chmod and mode assertions skip themselves off POSIX.
+        include:
+          - os: ubuntu-latest
+            python-version: "3.11"
+          - os: ubuntu-latest
+            python-version: "3.12"
+          - os: ubuntu-latest
+            python-version: "3.13"
+          - os: ubuntu-latest
+            python-version: "3.14"
+          - os: macos-latest
+            python-version: "3.11"
+          - os: macos-latest
+            python-version: "3.14"
+          - os: windows-latest
+            python-version: "3.11"
+          - os: windows-latest
+            python-version: "3.14"
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Run the unittest suite (contract, record, alerts, ledger, config)
+        run: python -m unittest discover -s tests -v
+
+  dash-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - name: Byte scan every tracked file for U+2014 and U+2013
+        run: python3 .github/scripts/dash_scan.py
+
+  secrets:
+    runs-on: ubuntu-latest
+    permissions:
+      # A job-level block replaces the inherited workflow set, so contents
+      # read is restated for the fetch-depth 0 checkout. pull-requests write
+      # exists only because gitleaks-action v2.3.9 (GITLEAKS_ENABLE_COMMENTS
+      # defaults true) POSTs a PR review comment via the Octokit pulls API
+      # when a pull_request scan finds a leak.
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Check out full history
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          fetch-depth: 0
+      - name: Gitleaks full-history scan (default rules, empty allowlist)
+        uses: gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7 # v2.3.9
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
