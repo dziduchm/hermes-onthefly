@@ -1,0 +1,34 @@
+[project]
+name = "hermes-onthefly"
+version = "0.1.0"
+description = "Budgeted, deduped, redacted approval and clarify alert ledger emitter as a hooks-only Hermes plugin"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+authors = [{ name = "dziduchm" }]
+keywords = ["hermes", "plugin", "approvals", "alerts", "ledger"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Communications :: Chat",
+]
+# Runtime dependencies: none. The plugin is strictly standard-library only and
+# has no third-party runtime imports, in line with the manifest's
+# python_dependencies: [] and the security model in SECURITY.md.
+dependencies = []
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+
+[tool.ruff.lint]
+# Same rule set as the companion repos: pycodestyle errors and warnings,
+# pyflakes. No formatter, no extra rules for now.
+select = ["E", "F", "W"]
