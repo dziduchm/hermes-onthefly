@@ -4,6 +4,5 @@
   "session_id": "s-3",
   "session_key": "main|prod:abc123",
   "platform": "telegram",
-  "prompt": "Use the staging or production database?",
-  "turn_id": "t-2"
+  "prompt": "Use the staging or production database?"
 }

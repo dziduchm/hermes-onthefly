@@ -21,7 +21,12 @@ emits only these; anything else a future sender must add stays sender-side.
 - Kinds: approval, clarify, suppression. Statuses: pending, sent, given_up,
 closed, superseded.
 - Display caps: label 80, reason 300, command 400, question 400; suppression
-labels cap at 300; hard 2 KB per serialized record.
+  labels cap at 300. The per-serialized-record cap has two distinct values:
+  this plugin caps its own records at 2048 bytes (PLUGIN_MAX_RECORD_BYTES in
+  tests/test_contract.py), while the sender's hard cap is 3072 bytes; every
+  record the plugin emits satisfies the sender cap by construction, and the
+  two constants stay distinguishable so the plugin cap cannot drift up to the
+  sender cap unnoticed.
 - Dedupe keys: profile + "|" + 20 hex characters (approval and clarify);
 profile + "|" + window start + "|suppressed" for suppression notices.
 - Prune rules the plugin preserves on its rewrites: records older than 14

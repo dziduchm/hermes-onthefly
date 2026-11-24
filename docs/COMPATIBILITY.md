@@ -1,4 +1,4 @@
-# Compatibility contract (hermes-onthefly v0.1 against Hermes v0.23.3)
+# Compatibility contract (hermes-onthefly against Hermes v0.23.3)
 
 This build is coded and tested against the v0.23.3 hook payload shapes. The
 contract test (tests/test_contract.py) freezes the construction-site field
@@ -11,26 +11,37 @@ payload drift. What this build needs from the host surface fails closed.
 pre_approval_request and post_approval_response, construction sites in
 tools/approval_gateway_wait.py (the gateway wait path builds the site payload
 from the wait state) and tools/approval_context.py (which dispatches the hook
-call and INJECTS the context fields turn_id and tool_call_id on top).
+call and INJECTS the context fields turn_id and tool_call_id unconditionally,
+plus session_id whenever the session id is set).
 
 Site fields (the exact set the fixtures hold):
 
 - command, description - the redacted prompt shape;
 - pattern_key, pattern_keys - the matched rule identity (pattern_keys is a
-sequence; order is normalized inside the dedupe key);
+  sequence; order is normalized inside the dedupe key);
 - session_key, surface - the wait's identity;
 - post_approval_response additionally: choice - the settled decision string.
 
-Dispatch extras (injected on the call, tolerated, never stored): turn_id,
-tool_call_id. A coalesced follower carries coalesced: True plus the leader's
-fields; the plugin stays silent for it, because the leader's alert already
-carries the same prompt.
+Dispatch extras (injected on the call, tolerated, never stored): turn_id and
+tool_call_id are always set on the approval pair; session_id is set only when
+the session id is non-empty (approval_context.py adds it conditionally), so
+NEITHER ID MAY BE ASSUMED PRESENT on a stored record - the plugin never
+stores any of them. The settled post payload is a union: _finish spreads
+choice plus optional extras (coalesced, cancelled), and the aux-LLM smart
+path adds decided_by, so choice is the only required settle field and the
+outcome string is taken from choice alone (record builders unchanged). A
+coalesced follower carries coalesced: True plus the leader's fields; the
+plugin stays silent for it, because the leader's alert already carries the
+same prompt.
 
 ## The human-input pair (clarify branch only)
 
 on_human_input_request and on_human_input_resolved, construction sites in
 tools/human_input_hooks.py and tools/clarify_tool.py (the clarify tool
-supplies prompt and request id).
+supplies prompt and request id). This pair is plain kwargs with NO dispatch
+injection: human_input_hooks calls invoke_hook directly, so no turn_id ever
+exists on it (v0.1 test fixtures once carried turn_id here by mistake; that
+was corrected - only the approval pair receives dispatch extras).
 
 Clarify-branch site fields (the exact set the fixtures hold):
 

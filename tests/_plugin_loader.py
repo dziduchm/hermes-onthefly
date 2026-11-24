@@ -79,8 +79,9 @@ def configured_ctx(tmp_path: Path, **overrides) -> FakeCtx:
 def v0233_pre_payload(**overrides) -> dict:
     """The pre_approval_request construction-site payload for v0.23.3:
     command, description, pattern_key, pattern_keys, session_key, surface,
-    plus the dispatch-injected context ids (turn_id, tool_call_id). A
-    coalesced follower carries coalesced: True and the leader's payload.
+    plus the dispatch-injected context ids (turn_id and tool_call_id
+    unconditionally, session_id when the session id is set). A coalesced
+    follower carries coalesced: True and the leader's payload.
 
     Recorded against git show caafe538:tools/approval_gateway_wait.py (v0.23.3)
     and caafe538:tools/approval_context.py; the contract test freezes this set."""
@@ -91,6 +92,7 @@ def v0233_pre_payload(**overrides) -> dict:
         "pattern_keys": ("bash:dash", "rm:-rf"),
         "session_key": "main|prod:abc123",
         "surface": "cli",
+        "session_id": "s-3",
         "turn_id": "t-1",
         "tool_call_id": "c-1",
     }
@@ -108,7 +110,9 @@ def v0233_post_payload(**overrides) -> dict:
 
 def v0233_clarify_request_payload(**overrides) -> dict:
     """The on_human_input_request clarify-branch payload for v0.23.3:
-    kind, request_id, session_id, session_key, platform, prompt.
+    kind, request_id, session_id, session_key, platform, prompt. Plain
+    kwargs with no dispatch injection: human_input_hooks calls invoke_hook
+    directly, so no turn_id exists on this pair.
 
     Recorded against git show caafe538:tools/human_input_hooks.py and
     caafe538:tools/clarify_tool.py; the contract test freezes this set."""
@@ -119,7 +123,6 @@ def v0233_clarify_request_payload(**overrides) -> dict:
         "session_key": "main|prod:abc123",
         "platform": "telegram",
         "prompt": "Use the staging or production database?",
-        "turn_id": "t-2",
     }
     payload.update(overrides)
     return payload

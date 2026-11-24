@@ -5,6 +5,7 @@
   "pattern_keys": ["bash:dash", "rm:-rf"],
   "session_key": "main|prod:abc123",
   "surface": "cli",
+  "session_id": "s-3",
   "turn_id": "t-1",
   "tool_call_id": "c-1"
 }
