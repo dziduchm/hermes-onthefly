@@ -108,6 +108,59 @@ class EnvGateTests(unittest.TestCase):
                       HERMES_WEBAPP_RUN_ALERTS_INTERVAL="garbage")
         self.assertIsNone(self._resolve(mirror), "env requires a profile list too")
 
+    def test_notifier_only_env_trial(self):
+        mirror = env(HERMES_WEBAPP_RUN_ALERTS_NTFY_SERVER="https://ntfy.example.net",
+                     HERMES_WEBAPP_RUN_ALERTS_PROFILES="main")
+        cfg = self._resolve(mirror)
+        self.assertIsNotNone(cfg)
+        self.assertIsNone(cfg.outbox)
+        self.assertEqual(cfg.ntfy.origin, "https://ntfy.example.net")
+        self.assertEqual(cfg.ntfy.topic, "hermes-approval-alerts",
+                         "the documented default ntfy topic")
+
+    def test_notifier_env_with_ledger_trial(self):
+        mirror = env(HERMES_WEBAPP_RUN_ALERTS_OUTBOX="/x/alerts.jsonl",
+                     HERMES_WEBAPP_RUN_ALERTS_PROFILES="main",
+                     HERMES_WEBAPP_RUN_ALERTS_NTFY_SERVER="http://127.0.0.1:18765",
+                     HERMES_WEBAPP_RUN_ALERTS_NTFY_TOPIC="trial-topic",
+                     HERMES_WEBAPP_RUN_ALERTS_NTFY_TOKEN_ENV="NTFY_TOKEN")
+        cfg = self._resolve(mirror)
+        self.assertIsNotNone(cfg)
+        self.assertEqual(cfg.ntfy.topic, "trial-topic")
+        self.assertEqual(cfg.ntfy.token_env, "NTFY_TOKEN")
+        self.assertEqual(cfg.ntfy.token_file, "")
+
+    def test_notifier_env_malformed_target_dropped(self):
+        mirror = env(HERMES_WEBAPP_RUN_ALERTS_OUTBOX="/x/alerts.jsonl",
+                     HERMES_WEBAPP_RUN_ALERTS_PROFILES="main",
+                     HERMES_WEBAPP_RUN_ALERTS_NTFY_SERVER="http://ntfy.example.net",
+                     HERMES_WEBAPP_RUN_ALERTS_NTFY_TOPIC="trial-topic")
+        cfg = self._resolve(mirror)
+        self.assertIsNotNone(cfg)
+        self.assertIsNone(cfg.ntfy,
+                          "non-loopback plain http never becomes a target")
+        mirror = env(HERMES_WEBAPP_RUN_ALERTS_OUTBOX="/x/alerts.jsonl",
+                     HERMES_WEBAPP_RUN_ALERTS_PROFILES="main",
+                     HERMES_WEBAPP_RUN_ALERTS_NTFY_SERVER="http://127.0.0.1:18765",
+                     HERMES_WEBAPP_RUN_ALERTS_NTFY_TOPIC="bad topic")
+        self.assertIsNone(self._resolve(mirror).ntfy)
+
+    def test_notifier_env_relative_token_file_dropped(self):
+        mirror = env(HERMES_WEBAPP_RUN_ALERTS_OUTBOX="/x/alerts.jsonl",
+                     HERMES_WEBAPP_RUN_ALERTS_PROFILES="main",
+                     HERMES_WEBAPP_RUN_ALERTS_NTFY_SERVER="http://127.0.0.1:18765",
+                     HERMES_WEBAPP_RUN_ALERTS_NTFY_TOPIC="trial-topic",
+                     HERMES_WEBAPP_RUN_ALERTS_NTFY_TOKEN_FILE="relative.txt")
+        cfg = self._resolve(mirror)
+        self.assertIsNotNone(cfg)
+        self.assertEqual(cfg.ntfy.token_file, "")
+
+    def test_notifier_env_requires_profiles(self):
+        mirror = env(HERMES_WEBAPP_RUN_ALERTS_NTFY_SERVER="https://ntfy.example.net",
+                     HERMES_WEBAPP_RUN_ALERTS_NTFY_TOPIC="trial-topic")
+        self.assertIsNone(self._resolve(mirror),
+                          "an env trial still requires a profile list")
+
     def test_trial_minimum(self):
         mirror = env(HERMES_WEBAPP_RUN_ALERTS_OUTBOX="/x/alerts.jsonl",
                      HERMES_WEBAPP_RUN_ALERTS_PROFILES="main")

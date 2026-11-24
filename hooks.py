@@ -7,10 +7,27 @@ so a benign extra field on a future payload cannot break the feature, while
 nothing outside the record allowlist can be copied into a record.
 
 The event model: these are hooks, not polls. Each event is one waiter; there
-is no next tick to retry on. When the ledger gate is contended the event is
-lost with one warning (fail closed, never queued, never spammed), and the
-alert budget still prevents storms: every key over budget increments the one
-suppression record for its profile and window bucket instead of alerting.
+is no next tick to retry on. When the ledger gate is contended the event's
+ledger delivery fails with one warning (fail closed, never queued, never
+spammed), and when the ntfy notifier is configured its own bounded delivery
+gives up per record with one warning. The alert budget still prevents
+storms: every key over budget increments the one suppression record for its
+profile and window bucket instead of alerting.
+
+Delivery sinks are independent and at least one is configured at load (the
+optional ledger outbox, and/or the ntfy notifier). A record lands on the
+ledger when an outbox is set (one append under the cross-process gate) and
+is published when a notifier is set (one bounded send). The in-memory
+dedupe marks the event observed when AT LEAST ONE sink accepted it, so a
+partial failure still closes the event exactly once; hooks fire once per
+waiter anyway, and the in-memory marking exists so a re-registered duplicate
+payload or a duplicate settle can never re-alert or re-post.
+
+One thread-shape note: callback bodies serialize under the runtime lock (the
+ledger gate serializes cross-process, this lock the plugin's own threads).
+Notifier I/O happens inside that lock on purpose, to keep at-most-once
+delivery, and it is bounded per record by the notifier's own attempts and
+timeout budget, so a wedged server cannot hold the lock indefinitely.
 """
 from __future__ import annotations
 
@@ -19,9 +36,10 @@ import re
 import threading
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Any
+from typing import Any, Optional
 
 from . import alerts, config, ledger, record
+from .notifier import NtfyNotifier
 
 LOG = logging.getLogger("hermes-onthefly")
 
@@ -36,7 +54,7 @@ HOOKS = (
 #: The payload kind handled on the human-input pair. Every other kind stays
 #: silent on purpose: an approval wait fires BOTH this pair and the approval
 #: pair (double firing), and sudo or elicitation requests are out of scope
-#: for v0.1 by design (see docs/COMPATIBILITY.md).
+#: by design (see docs/COMPATIBILITY.md).
 KIND_HANDLED = record.KIND_CLARIFY
 
 _SESSION_KEY_SPLIT = re.compile(r"[:|]")
@@ -44,14 +62,16 @@ _SESSION_KEY_SPLIT = re.compile(r"[:|]")
 
 @dataclass
 class Runtime:
-    """Per-load callback runtime: the resolved config, the in-memory dedupe
-    and budget bookkeeping, and the threading lock that serializes callback
-    bodies (the ledger gate serializes cross-process; this lock serializes
-    the plugin's own threads, since hooks can fire concurrently from agent
-    threads). ``warn_logged`` dedupes warning lines to at most one per
-    problem kind, because a contended event cannot retry."""
+    """Per-load callback runtime: the resolved config, the optional notifier,
+    the in-memory dedupe and budget bookkeeping, and the threading lock that
+    serializes callback bodies (the ledger gate serializes cross-process;
+    this lock serializes the plugin's own threads, since hooks can fire
+    concurrently from agent threads). ``warn_logged`` dedupes warning lines
+    to at most one per problem kind, because a contended event cannot
+    retry."""
 
     cfg: config.Config
+    notifier: Optional[NtfyNotifier] = None
     alerted: set = field(default_factory=set)
     closed: set = field(default_factory=set)
     context: dict = field(default_factory=dict)
@@ -62,12 +82,17 @@ class Runtime:
     warn_logged: set = field(default_factory=set)
 
     def seed(self) -> None:
-        """Rebuild the dedupe memory from the ledger once per load, before the
-        first event: keys already alerted never re-alert, keys already closed
-        never close again. A failure leaves empty memory (the shipped
-        emitter's same fail-open-but-logged behavior) and retries on the next
-        event; the load itself never fails because of it."""
+        """Rebuild the dedupe memory from the ledger once per load, before
+        the first event: keys already alerted never re-alert, keys already
+        closed never close again. Skipped entirely when no outbox is
+        configured (standalone notifier mode keeps and rebuilds its
+        in-process memory only). A failure leaves empty memory (the shipped
+        emitter's same fail-open-but-logged behavior) and retries on the
+        next event; the load itself never fails because of it."""
         if self._seeded:
+            return
+        if self.cfg.outbox is None:
+            self._seeded = True
             return
         try:
             alerted, closed, context = ledger.load_state(self.cfg.outbox)
@@ -109,9 +134,12 @@ class Runtime:
         return config.WILDCARD_PROFILE in self.cfg.profiles or profile in self.cfg.profiles
 
     def _alert_flow(self, profile: str, key: str, now: datetime, build) -> None:
-        """Shared pre-event flow: dedupe, budget, build, append, then in-memory
-        bookkeeping on success only. On a contended gate nothing lands and one
-        warning is logged (fail closed: events cannot retry)."""
+        """Shared pre-event flow: dedupe, budget, build, then both delivery
+        sinks, then in-memory bookkeeping when at least one sink accepted.
+        On a contended ledger nothing lands there and one warning is logged
+        (fail closed: events cannot retry); a notifier failure logs one
+        warning of its own and leaves the event unmarked unless the ledger
+        accepted."""
         with self.lock:
             if key in self.closed or key in self.alerted:
                 return
@@ -120,33 +148,83 @@ class Runtime:
                 self.cfg.max_alerts_per_profile, self.cfg.alert_window_seconds)
             if verdict != alerts.VERDICT_ALERT:
                 if verdict == alerts.VERDICT_SUPPRESS:
-                    landed = ledger.increment_suppression(
-                        self.cfg.outbox, profile, window_start)
-                    if landed:
-                        self.budget.mark_suppressed(profile, window_start, key)
-                    else:
-                        self._warn_once(
-                            "suppress-busy",
-                            "suppression notice not written (ledger busy): waiter "
-                            "stays unalerted and uncounted")
+                    self._suppression_flow(profile, key, window_start)
                 return
             built = build(key, now)
-            if ledger.append_record(self.cfg.outbox, built):
+            landed = False
+            if self.cfg.outbox is not None:
+                if ledger.append_record(self.cfg.outbox, built):
+                    landed = True
+                else:
+                    self._warn_once(
+                        "append-busy",
+                        "ledger busy: alert not appended (fail closed, key unalerted)")
+            if self.notifier is not None:
+                # deliver() logs exactly one warning on failure and never
+                # raises; a False simply leaves this sink out of `landed`.
+                if self.notifier.deliver(built):
+                    landed = True
+            if landed:
                 self.alerted.add(key)
                 self.context[key] = built
                 self.budget.mark_alert(profile, now)
+
+    def _suppression_flow(self, profile: str, key: str, window_start: str) -> None:
+        """The over-budget branch: the ONE suppression notice per profile and
+        window bucket, incremented durably on the ledger when an outbox is
+        configured (the fresh disk state wins, so a sender-marked status is
+        never resurrected), and published to the notifier afterwards (its
+        count then matches the ledger). With no outbox, the standalone
+        notifier mode counts distinct keys per bucket in memory."""
+        if self.cfg.outbox is not None:
+            landed = ledger.increment_suppression(self.cfg.outbox, profile, window_start)
+            if landed:
+                self.budget.mark_suppressed(profile, window_start, key)
+                if self.notifier is not None:
+                    durable = self._fresh_suppression(profile, window_start)
+                    if durable is not None:
+                        self.notifier.deliver(durable)
+                    else:
+                        self._warn_once(
+                            "suppress-notify-skip",
+                            "suppression notice not published (durable record "
+                            "not found after write)")
             else:
                 self._warn_once(
-                    "append-busy",
-                    "ledger busy: alert not appended (fail closed, key unalerted)")
+                    "suppress-busy",
+                    "suppression notice not written (ledger busy): waiter "
+                    "stays unalerted and uncounted")
+        elif self.notifier is not None:
+            count = self.budget.count_suppressed(profile, window_start, key)
+            if count:
+                self.notifier.deliver(
+                    alerts.build_suppression_record(profile, window_start, count))
+
+    def _fresh_suppression(self, profile: str, window_start: str) -> Optional[dict]:
+        """Read back the suppression record just written for the ledger, so
+        the notifier's published count exactly matches the durable state. Any
+        read failure skips the publish (the ledger record is the source of
+        truth and is already safe)."""
+        if self.cfg.outbox is None:
+            return None
+        try:
+            skey = alerts.suppression_key(profile, window_start)
+            records, _bad = ledger.load_records(self.cfg.outbox)
+        except Exception:  # noqa: BLE001 - a publish must never break the tick
+            return None
+        for candidate in records:
+            if candidate.get("key") == skey:
+                return candidate
+        return None
 
     def _close_flow(self, profile: str, key: str, outcome: Any) -> None:
         """Shared post-event flow: exactly one closed record per previously
         alerted key, appended as a new line with the real outcome (never a
-        rewrite of a record the sender may have already advanced). Fires only
-        for keys loaded or alerted in this process; a suppressed waiter was
-        never alerted, so it gets no closed record."""
-        closed_record = None
+        rewrite of a record the sender may have already advanced), and
+        published to the notifier when it is configured. Fires only for keys
+        loaded or alerted in this process; a suppressed waiter was never
+        alerted, so it gets no closed record. The event closes in memory
+        when at least one sink accepted it."""
         with self.lock:
             if key in self.closed:
                 return
@@ -154,7 +232,18 @@ class Runtime:
             if source is None:
                 return
             closed_record = record.build_closed_record(source, outcome, record.now_utc())
-            if ledger.append_record(self.cfg.outbox, closed_record):
+            ledger_ok = False
+            if self.cfg.outbox is not None:
+                if ledger.append_record(self.cfg.outbox, closed_record):
+                    ledger_ok = True
+                else:
+                    self._warn_once(
+                        "close-append-busy",
+                        "ledger busy: closed record not appended (fail closed)")
+            notify_ok = False
+            if self.notifier is not None:
+                notify_ok = self.notifier.deliver(closed_record)
+            if ledger_ok or notify_ok:
                 self.closed.add(key)
                 self.context.pop(key, None)
                 self.alerted.discard(key)
@@ -247,10 +336,11 @@ def register(ctx) -> None:
                     type(exc).__name__)
         return
     if cfg is None:
-        LOG.warning("hermes-onthefly stays inert: set both the outbox setting "
-                    "(absolute path) and a non-empty profiles allowlist to enable")
+        LOG.warning("hermes-onthefly stays inert: set a non-empty profiles "
+                    "allowlist and at least one delivery sink (an absolute "
+                    "outbox path, or a valid ntfy server and topic) to enable")
         return
-    runtime = Runtime(cfg)
+    runtime = Runtime(cfg, notifier=NtfyNotifier(cfg.ntfy) if cfg.ntfy else None)
 
     def profile_source():
         """The active profile name via the plugin context, read at callback time
@@ -285,11 +375,17 @@ def register(ctx) -> None:
         ctx.register_hook(hook_name, guarded(bodies[hook_name]))
     ctx.on_unload(unload_for(runtime))
 
+    sinks = []
+    if cfg.outbox is not None:
+        sinks.append("ledger at " + str(cfg.outbox))
+    if runtime.notifier is not None:
+        sinks.append(runtime.notifier.describe())
     wildcard = " (or the single * for all profiles)" \
         if config.WILDCARD_PROFILE in cfg.profiles else ""
     LOG.info("hermes-onthefly ready: profiles=%s%s, budget=%d alerts per %ds, "
-             "ledger at %s", ", ".join(cfg.profiles), wildcard,
-             cfg.max_alerts_per_profile, cfg.alert_window_seconds, cfg.outbox)
+             "delivery: %s", ", ".join(cfg.profiles), wildcard,
+             cfg.max_alerts_per_profile, cfg.alert_window_seconds,
+             " and ".join(sinks))
 
 
 def unload_for(runtime: Runtime):

@@ -56,6 +56,17 @@ class BudgetState:
         counted[1].add(key)
         return True
 
+    def count_suppressed(self, profile: str, window_start: str, key: str) -> int:
+        """Standalone-mode twin of ``mark_suppressed``: adds *key* to this
+        window bucket and returns the bucket's running distinct-key count,
+        which is the suppression notice's displayed count (one per key per
+        bucket). Returns 0 for a stale bucket, where no notice is due."""
+        counted = self.suppressed_seen.get(str(profile))
+        if not (isinstance(counted, tuple) and counted[0] == window_start):
+            return 0
+        counted[1].add(key)
+        return len(counted[1])
+
 
 def window_start_iso(now: datetime, window_seconds: int) -> str:
     """The window bucket the moment falls in, floored by UTC epoch seconds, so
@@ -77,7 +88,7 @@ def build_suppression_record(profile: str, window_start: str, count: int) -> dic
     label-only free text (no link, no command, no question, no reason) so the
     sender's allowlisted payload re-check accepts and POSTs it like any alert."""
     label = (str(count) + " further alerts suppressed for profile " + str(profile)
-             + ", open the run controls dashboard for the full list")
+             + " in this budget window")
     return {
         "v": RECORD_VERSION,
         "key": suppression_key(profile, window_start),
