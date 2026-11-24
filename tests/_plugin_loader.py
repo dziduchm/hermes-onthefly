@@ -96,7 +96,7 @@ def v0233_pre_payload(**overrides) -> dict:
         "session_id": "s-3",
         "turn_id": "t-1",
         "tool_call_id": "c-1",
-        "telemetry_schema_version": 1,
+        "telemetry_schema_version": "hermes.observer.v1",
     }
     payload.update(overrides)
     return payload
@@ -128,7 +128,7 @@ def v0233_clarify_request_payload(**overrides) -> dict:
         "session_key": "main|prod:abc123",
         "platform": "telegram",
         "prompt": "Use the staging or production database?",
-        "telemetry_schema_version": 1,
+        "telemetry_schema_version": "hermes.observer.v1",
     }
     payload.update(overrides)
     return payload

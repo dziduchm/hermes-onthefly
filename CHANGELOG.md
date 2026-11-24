@@ -4,6 +4,25 @@ All notable changes to hermes-onthefly are listed here. Style follows the
 conventions of the companion G2H repositories: user-facing behavior first,
 internals after, contract changes called out explicitly.
 
+## [0.2.1] - 2026-11-24
+
+Follow-up to v0.2.0 after the contract review. The plugin stays a standalone
+ntfy (plus optional ledger) installer; this release records the review fixes
+and corrects two leftover doc lines.
+
+- Per-sink drop semantics with a named warning when one sink is malformed
+  and the other still resolves. Docs no longer promise whole-feature
+  fail-closed for that mixed case.
+- Dispatch-reality contract freeze for v0.23.3: telemetry_schema_version on
+  every hook call, coalesced on the settled post pair, and the clarify
+  "no dispatch injection" wording corrected.
+- A small Notifier Protocol (describe plus deliver) on the pluggable
+  notifier.
+- parse_ntfy_origin rejects a syntactically bad port at resolution time.
+- The ntfy delivery-rules line now matches the wire: POST to the bare
+  ntfy_server origin with a JSON body of topic, title and message.
+- 134 unit tests (stdlib only) on Python 3.13 and 3.14.
+
 ## [0.2.0] - 2026-11-24
 
 Standalone ntfy delivery: the plugin no longer needs a companion sender to
