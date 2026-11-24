@@ -20,8 +20,8 @@ plugins.entries.hermes-onthefly.settings in the Hermes config:
 | ntfy_server | str | "" (no ntfy sink) | Origin of the ntfy server (for example https://ntfy.example.net). Must be a bare origin: scheme, host, optional port, nothing else. HTTPS is required unless the host is 127.0.0.1 or ::1 (plain http allowed there). |
 | ntfy_topic | str | "" (no ntfy sink) | Topic name: 1 to 64 characters of letters, digits, underscore or hyphen. |
 | ntfy_token_env | str | "" | Optional NAME of an environment variable holding an ntfy token. Must be a valid python identifier, never the token value itself. Wins over ntfy_token_file when both are set. Read at send time, used only on the wire, never logged. |
-| ntfy_token_file | str | "" | Optional absolute PATH of a file holding an ntfy token (one line, trailing whitespace stripped). A relative path fails closed. Read at send time, used only on the wire, never logged. |
-| outbox | str | "" (no ledger sink) | Absolute path of the JSONL alert ledger (companion mode). Relative paths are dropped rather than kept: the plugin would otherwise depend on the gateway process's working directory. |
+| ntfy_token_file | str | "" | Optional absolute PATH of a file holding an ntfy token (one line, trailing whitespace stripped). The same platform-absolute rule as outbox applies: a relative or drive-dependent path fails closed. Read at send time, used only on the wire, never logged. |
+| outbox | str | "" (no ledger sink) | Absolute path (for the running platform) of the JSONL alert ledger (companion mode). Relative paths are dropped rather than kept: the plugin would otherwise depend on the gateway process's working directory (and, on Windows, its current drive). |
 | max_alerts_per_profile | int | 3 | Alert budget per profile per window. Values below 1 fail closed. |
 | alert_window_seconds | int | 600 | Budget window in seconds. Values below 1 fail closed. |
 | public_url | str | "" | Reserved for a future link field. Empty is the honest default (alerts render without any link). A value must start with http:// or https://; anything else keeps the plugin inert on the settings path (the trial mirror keeps the trial on: see the mirrors section). |
@@ -36,7 +36,8 @@ type checks:
 - profiles parses to a non-empty list of bare ids;
 - at least one of the two sinks resolves:
   - ntfy_server and ntfy_topic both well-formed (the ntfy sink), and
-  - outbox is a non-empty absolute path string (the ledger sink).
+  - outbox is a non-empty, platform-absolute path string (the ledger sink;
+    see "What absolute path means" below).
 
 With both sinks set, every record takes both paths (one POST plus one
 ledger line). Tokens are optional: without one the request is anonymous.
@@ -65,8 +66,24 @@ warning naming the sink and the reason, never the value (the shipped gate's
 
 Token sources must also resolve at load time in name only: the env NAME is
 never sampled at load (the value is read per send), and the file PATH must
-be absolute but its unreadability at send time degrades that send to one
-warning, not an inert plugin.
+be absolute (same rule as outbox) but its unreadability at send time
+degrades that send to one warning, not an inert plugin.
+
+### What absolute path means
+
+Absolute means absolute for the platform that resolves the settings, as
+decided by pathlib's is_absolute(). On POSIX this is the ordinary
+leading-slash shape. On Windows a usable path must name a drive or a UNC
+share (for example C:\data\alerts.jsonl or \\server\share\alerts.jsonl); a
+bare-rooted path such as /x/alerts.jsonl is dropped: it carries no drive,
+so opening it would silently follow the gateway process's current drive,
+which is exactly the working-directory dependence the fail-closed rule
+exists to prevent. The earlier os.path.isabs() gate was the wrong tool:
+CPython accepted bare-rooted paths on Windows through os.path.isabs() until
+3.13 and rejects them since, so the sink's verdict would have flipped with
+the interpreter version instead of with the setting's quality.
+is_absolute() gives one answer on every supported interpreter, and
+ntfy_token_file keeps the same predicate.
 
 ## Environment mirrors (isolated trials only)
 

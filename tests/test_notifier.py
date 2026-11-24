@@ -221,7 +221,11 @@ class ConfigMatrixTests(unittest.TestCase):
         base = {"profiles": ["main"], "ntfy_server": "https://ntfy.example.net",
                 "ntfy_topic": "ok"}
         self.assertIsNotNone(self._cfg(**base, ntfy_token_env="NTFY_TOKEN"))
-        self.assertIsNotNone(self._cfg(**base, ntfy_token_file="/tmp/ntfy-token"))
+        # A path that is absolute on the RUNNING platform: a POSIX-shaped
+        # string is not a usable absolute path on Windows, where the gate
+        # fails closed by design (see docs/CONFIG.md).
+        self.assertIsNotNone(self._cfg(**base, ntfy_token_file=os.path.join(
+            tempfile.gettempdir(), "ntfy-token")))
         # Source SHAPE is validated, never a token value: a raw-looking value
         # that happens to match the identifier grammar stays a NAME. Values
         # outside the grammar (spaces, dots, digits first, non-strings) fail.

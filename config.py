@@ -15,8 +15,9 @@ warning per dropped sink that names the sink kind and the reason, never the
 value.
 
 This module stays pure with respect to the filesystem and the network: it
-touches nothing beyond an isabs check on configured paths (the outbox and a
-token file PATH are validated as strings only; a token is read at send time
+touches nothing beyond an absolute-path check (pathlib is_absolute, per
+running platform) on configured paths (the outbox and a token file PATH are
+validated as strings only; a token is read at send time
 in notifier.py, never here). resolve_config reads the process environment
 only on the trial-mirror path, which is its documented trial-only behavior.
 No token value is ever accepted here by design: only an env variable NAME or
@@ -118,12 +119,25 @@ def _outbox_from_settings(getter: Callable, notes: Optional[list] = None) -> Opt
     raw = getter("outbox")
     if raw is None or (isinstance(raw, str) and not raw.strip()):
         return None
-    if not isinstance(raw, str) or not os.path.isabs(raw.strip()):
+    reason = ("ledger sink dropped: the outbox setting is set but "
+              "not a usable absolute path")
+    if not isinstance(raw, str):
         if notes is not None:
-            notes.append("ledger sink dropped: the outbox setting is set but "
-                         "not a usable absolute path")
+            notes.append(reason)
         return None
-    return Path(raw.strip())
+    # Absolute for the platform that resolves the settings: pathlib's
+    # is_absolute(), not os.path.isabs(). On Windows os.path.isabs answered
+    # True for a bare rooted path like "/x/alerts.jsonl" until 3.13, so the
+    # gate's verdict flipped with the interpreter version; is_absolute()
+    # gives one answer on every supported version and rejects drive
+    # dependent paths on Windows (a bare rooted path silently follows the
+    # gateway process's current drive). See docs/CONFIG.md.
+    path = Path(raw.strip())
+    if not path.is_absolute():
+        if notes is not None:
+            notes.append(reason)
+        return None
+    return path
 
 
 def _ntfy_from_settings(getter: Callable, notes: Optional[list] = None) -> Optional[NtfyTarget]:
