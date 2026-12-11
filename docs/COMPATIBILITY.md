@@ -55,16 +55,15 @@ same prompt).
 
 on_human_input_request and on_human_input_resolved, construction sites in
 tools/human_input_hooks.py and tools/clarify_tool.py (the clarify tool
-supplies the prompt; request_id is minted in the hooks site); in v1.0.0 the
-hooks site moved to
-approval/human_input_hooks.py, unchanged in shape. This pair has NO
-approval-context injection: human_input_hooks calls invoke_hook directly,
-so turn_id and
-tool_call_id never exist on it (v0.1 test fixtures once carried turn_id here
-by mistake; that was corrected - only the approval pair receives those
-context ids). The pair IS dispatched like every hook call though, so
-telemetry_schema_version arrives on it: the clarify frozen sets include it,
-and the callbacks tolerate it like any other extra.
+supplies the prompt; request_id is minted in the hooks site); by v0.23.6
+the hooks site had moved to approval/human_input_hooks.py, unchanged in
+shape. This pair has NO approval-context injection: human_input_hooks
+calls invoke_hook directly, so turn_id and tool_call_id never exist on it
+(v0.1 test fixtures once carried turn_id here by mistake; that was
+corrected - only the approval pair receives those context ids). The pair
+IS dispatched like every hook call though, so telemetry_schema_version
+arrives on it: the clarify frozen sets include it, and the callbacks
+tolerate it like any other extra.
 
 Clarify-branch site fields (the exact set the fixtures hold):
 
