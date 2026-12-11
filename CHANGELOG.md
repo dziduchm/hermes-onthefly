@@ -38,12 +38,13 @@ version-bumped): these ride with the same next-release decision.
   (record.now_utc(), the contract test's convention) instead of the fixed
   2026-11-24 stamp: increment_suppression prunes against the wall clock
   (PRUNE_DAYS, 14 days), so the fixed stamp made the fresh suppression
-  record arrive already pruned from 2026-12-09 and two tests failed on the
+  record arrive already pruned from 2026-12-08T12:00:00Z and two tests failed on the
   calendar, not the code. The suite scans clean of other wall-clock rot.
 - Docs: COMPATIBILITY, CONTRIBUTING, G2H-RELATIONSHIP, the README and the
   CI header record the v1.0.0 re-check (the construction sites moved under
-  approval/, same field set and injection, plus the new v1.0.0 approval
-  sites and the grokbot2hermes v0.2.0 reference), and the README explains
+  approval/ in v0.23.6, same field set and injection, plus the four further
+  approval sites both hosts carry and the grokbot2hermes v0.2.0 reference),
+  and the README explains
   that each Hermes profile is its own Hermes home, so installs, settings
   and enabling are per profile.
 

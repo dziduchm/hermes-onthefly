@@ -81,7 +81,9 @@ Hermes v1.0.0 (tag v1.0.0, commit 2e0157d): the four hook names, the payload
 shapes from the moved construction sites (approval/gateway_wait.py,
 approval/context.py, approval/human_input_hooks.py), the dispatch injection
 and the registration surface, plus the sender-side constants, with no value
-changed. v1.0.0 also grew approval sites with the same field set
-(approval/prompt.py transport and MCP elicitation, approval/gate.py CLI,
-approval/smart.py, tools/file_tools_write_guards.py), and the manifest pin
-was widened to >=0.23.3,<1.1 in response.
+changed. Both hosts carry four further approval sites with the same field
+set: on v0.23.3 at tools/approval_prompt.py, tools/approval.py,
+tools/approval_smart.py and tools/file_tools_write_guards.py, on v1.0.0 at
+approval/prompt.py, approval/gate.py, approval/smart.py and
+tools/file_tools_write_guards.py (relocated under approval/ by v0.23.6), and
+the manifest pin was widened to >=0.23.3,<1.1 in response.

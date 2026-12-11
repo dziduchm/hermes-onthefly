@@ -1,6 +1,6 @@
 # Continuous integration for hermes-onthefly: lint, the unittest matrix with
-# the v0.23.3 and v1.0.0 hook-contract suite, a byte scan for em/en dashes on every
-# tracked file, and a full-history secret scan. Every "uses:" step is pinned
+# the hook-contract suite shared by v0.23.3 and v1.0.0, a byte scan for em/en
+# dashes on every tracked file, and a full-history secret scan. Every "uses:" step is pinned
 # to a full 40-char commit SHA with the resolved tag named in a comment (no
 # floating @vN refs). The lint pip install runs with --require-hashes against
 # the hash-locked closure in requirements-ruff.txt, generated from
