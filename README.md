@@ -75,6 +75,12 @@ Waiters never get queued; hook callbacks never block the agent loop.
    profiles=..., budget=..., delivery: ntfy://<host>/<topic>", and the next
    approval prompt produces a push on the phone.
 
+Each Hermes profile is its own Hermes home: ~/.hermes/profiles/<name> for a
+named profile, or ~/.hermes for the default profile. The plugin copy, its
+settings block and the plugins enable step are all per HERMES_HOME, so a
+profile that should alert needs its own copy of steps 1 to 3; the default
+profile's plugin is never shared with any other profile.
+
 Malformed non-sink settings keep the plugin inert (one warning line, no
 hooks). A malformed single sink (one delivery path) is dropped with one
 warning naming it, and the other sink still arms the plugin. Full matrix:
@@ -102,8 +108,8 @@ settings block.
 
 - docs/CONFIG.md - every setting, the fail-closed matrix, profile
   derivation, label rules.
-- docs/COMPATIBILITY.md - the exact v0.23.3 hook payload contracts this
-  build is coded and tested against, and what is tolerated on drift.
+- docs/COMPATIBILITY.md - the exact v0.23.3 and v1.0.0 hook payload contracts
+  this build is coded and tested against, and what is tolerated on drift.
 - docs/G2H-RELATIONSHIP.md - the shared ledger contract with the sender
   repositories, display caps, and the version pin.
 - SECURITY.md - the trust and redaction model, file permissions, network
