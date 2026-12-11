@@ -85,5 +85,5 @@ changed. Both hosts carry four further approval sites with the same field
 set: on v0.23.3 at tools/approval_prompt.py, tools/approval.py,
 tools/approval_smart.py and tools/file_tools_write_guards.py, on v1.0.0 at
 approval/prompt.py, approval/gate.py, approval/smart.py and
-tools/file_tools_write_guards.py (relocated under approval/ by v0.23.6), and
-the manifest pin was widened to >=0.23.3,<1.1 in response.
+tools/file_tools_write_guards.py (the first three relocated under approval/
+by v0.23.6), and the manifest pin was widened to >=0.23.3,<1.1 for v1.0.0.
