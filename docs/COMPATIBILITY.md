@@ -15,15 +15,19 @@ tools/approval_gateway_wait.py (the gateway wait path builds the site payload
 from the wait state) and tools/approval_context.py (which dispatches the hook
 call and INJECTS the context fields turn_id, tool_call_id and
 telemetry_schema_version unconditionally, plus session_id whenever the
-session id is set). In v1.0.0 these two sites moved to
+session id is set). By v0.23.6 these two sites moved to
 approval/gateway_wait.py and approval/context.py, with an unchanged shape
 and an unchanged injection; the moved sites are what the v1.0.0
-re-verification covered. v1.0.0 also grew new approval construction sites
-with the same field set: approval/prompt.py (the plugin approval transport
-and the MCP elicitation path, adding request_id and request_digest extras
-that the kwargs catch-all tolerates and the plugin never stores),
-approval/gate.py (the CLI), approval/smart.py, and
-tools/file_tools_write_guards.py.
+re-verification covered. Both hosts carry four further approval construction
+sites with the same field set: on v0.23.3 at tools/approval_prompt.py (the
+plugin approval transport and the MCP elicitation path, adding request_id
+and request_digest extras that the kwargs catch-all tolerates and the
+plugin never stores), tools/approval.py (the CLI gate), tools/approval_smart.py
+and tools/file_tools_write_guards.py; on v1.0.0 at approval/prompt.py,
+approval/gate.py (the CLI gate), approval/smart.py and
+tools/file_tools_write_guards.py. The guards file kept its path across the
+versions in this window; the other three relocated under approval/ in
+v0.23.6.
 
 Site fields (the exact set the fixtures hold):
 
@@ -36,7 +40,7 @@ Site fields (the exact set the fixtures hold):
 Dispatch extras (injected on the call, tolerated, never stored): turn_id,
 tool_call_id and telemetry_schema_version are always set on the approval
 pair; session_id is set only when the session id is non-empty
-(approval_context.py adds it conditionally), so NO ID MAY BE ASSUMED PRESENT
+(approval/context.py adds it conditionally), so NO ID MAY BE ASSUMED PRESENT
 on a stored record - the plugin never stores any of them. The settled post
 payload is a union: _finish spreads choice plus optional extras (coalesced,
 cancelled), and the aux-LLM smart path adds decided_by, so choice is the
@@ -51,7 +55,8 @@ same prompt).
 
 on_human_input_request and on_human_input_resolved, construction sites in
 tools/human_input_hooks.py and tools/clarify_tool.py (the clarify tool
-supplies prompt and request id); in v1.0.0 the hooks site moved to
+supplies the prompt; request_id is minted in the hooks site); in v1.0.0 the
+hooks site moved to
 approval/human_input_hooks.py, unchanged in shape. This pair has NO
 approval-context injection: human_input_hooks calls invoke_hook directly,
 so turn_id and
@@ -77,8 +82,8 @@ stay silent here. This plugin supports the clarify branch only.
 
 - Hooks are registered through ctx.register_hook(name, callback) with the
 four exact names listed in the manifest's provides_hooks; unknown names are
-rejected by the host, so the names in plugin.yaml must stay in sync with the
-code (HOOKS in hooks.py).
+only warned about by the host and then never fire, so the names in
+plugin.yaml must stay in sync with the code (HOOKS in hooks.py).
 - ctx.on_unload(callback) releases in-memory state at unload or force reload.
 - ctx.get_config(key, default) reads the resolved settings subtree; the
 manifest's config_schema types are the source of truth for the settings
@@ -92,8 +97,12 @@ whole body and logs at most one warning per refused event.
 ## Version pin
 
 manifest_version: 2 and api_version: 1; requires_hermes ">=0.23.3,<1.1", so
-the pin accepts v0.23.3 and v1.0.0 and rejects 1.1.0. The plugin calls
-nothing else from the host API. The v0.23.3 payload shapes above are
+the pin accepts v0.23.3, v0.23.4, v0.23.5, v0.23.6, v1.0.0 and any 1.0.x,
+and rejects 1.1.0. Of the in-range released versions, v0.23.4 and v0.23.5
+carry byte-identical hook sites to v0.23.3, and v0.23.6 carries the
+approval/ layout that v1.0.0 kept (verified against the tagged trees,
+2026-12-11); other in-range versions would run unverified. The plugin
+calls nothing else from the host API. The v0.23.3 payload shapes above are
 re-recorded in tests/fixtures/*.json and frozen in tests/test_contract.py,
 and on v1.0.0 they were re-verified the same (same fields, same injection,
 same registration surface, same PluginContext API); the frozen sets must
