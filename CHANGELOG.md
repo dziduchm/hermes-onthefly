@@ -26,6 +26,27 @@ release decision.
   exact fingerprint entries in .gitleaksignore with their reasoning, and
   anything new still fails the job.
 
+Hermes v1.0.0 support, re-verified on 2026-12-11 on the real v1.0.0 loader,
+hooks and a scratch gateway trial (nothing installed, published or
+version-bumped): these ride with the same next-release decision.
+
+- The manifest pin widens from ">=0.23.3,<0.25" to ">=0.23.3,<1.1", so
+  requires_hermes accepts v0.23.3 and v1.0.0 and rejects 1.1.0. No runtime
+  code change: on v1.0.0 the plugin loader, all four hooks, the payload
+  shapes and a scratch gateway trial work unchanged.
+- The four ledger increment tests stamp records from the real clock
+  (record.now_utc(), the contract test's convention) instead of the fixed
+  2026-11-24 stamp: increment_suppression prunes against the wall clock
+  (PRUNE_DAYS, 14 days), so the fixed stamp made the fresh suppression
+  record arrive already pruned from 2026-12-09 and two tests failed on the
+  calendar, not the code. The suite scans clean of other wall-clock rot.
+- Docs: COMPATIBILITY, CONTRIBUTING, G2H-RELATIONSHIP, the README and the
+  CI header record the v1.0.0 re-check (the construction sites moved under
+  approval/, same field set and injection, plus the new v1.0.0 approval
+  sites and the grokbot2hermes v0.2.0 reference), and the README explains
+  that each Hermes profile is its own Hermes home, so installs, settings
+  and enabling are per profile.
+
 ## [0.2.1] - 2026-11-24
 
 Follow-up to v0.2.0 after the contract review. The plugin stays a standalone

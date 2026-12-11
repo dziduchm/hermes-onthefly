@@ -1,6 +1,8 @@
-# Compatibility contract (hermes-onthefly against Hermes v0.23.3)
+# Compatibility contract (hermes-onthefly against Hermes v0.23.3 and v1.0.0)
 
-This build is coded and tested against the v0.23.3 hook payload shapes. The
+This build is coded and tested against the v0.23.3 hook payload shapes, and
+the payload shapes, dispatch injection and registration surface were
+re-verified unchanged on v1.0.0 (2026-12-11, on the real v1.0.0 loader). The
 contract test (tests/test_contract.py) freezes the construction-site field
 sets; when Hermes adds fields, the callbacks tolerate them (kwargs catch-all)
 and never copy them into records, so the feature keeps working across minor
@@ -13,7 +15,15 @@ tools/approval_gateway_wait.py (the gateway wait path builds the site payload
 from the wait state) and tools/approval_context.py (which dispatches the hook
 call and INJECTS the context fields turn_id, tool_call_id and
 telemetry_schema_version unconditionally, plus session_id whenever the
-session id is set).
+session id is set). In v1.0.0 these two sites moved to
+approval/gateway_wait.py and approval/context.py, with an unchanged shape
+and an unchanged injection; the moved sites are what the v1.0.0
+re-verification covered. v1.0.0 also grew new approval construction sites
+with the same field set: approval/prompt.py (the plugin approval transport
+and the MCP elicitation path, adding request_id and request_digest extras
+that the kwargs catch-all tolerates and the plugin never stores),
+approval/gate.py (the CLI), approval/smart.py, and
+tools/file_tools_write_guards.py.
 
 Site fields (the exact set the fixtures hold):
 
@@ -41,8 +51,10 @@ same prompt).
 
 on_human_input_request and on_human_input_resolved, construction sites in
 tools/human_input_hooks.py and tools/clarify_tool.py (the clarify tool
-supplies prompt and request id). This pair has NO approval-context
-injection: human_input_hooks calls invoke_hook directly, so turn_id and
+supplies prompt and request id); in v1.0.0 the hooks site moved to
+approval/human_input_hooks.py, unchanged in shape. This pair has NO
+approval-context injection: human_input_hooks calls invoke_hook directly,
+so turn_id and
 tool_call_id never exist on it (v0.1 test fixtures once carried turn_id here
 by mistake; that was corrected - only the approval pair receives those
 context ids). The pair IS dispatched like every hook call though, so
@@ -61,7 +73,7 @@ approval wait double fires on both pairs - the approval pair records it once
 with the approval key), kind "sudo", kind "elicitation", and any future kind
 stay silent here. This plugin supports the clarify branch only.
 
-## Registration surface (v0.23.3)
+## Registration surface (v0.23.3, re-verified on v1.0.0)
 
 - Hooks are registered through ctx.register_hook(name, callback) with the
 four exact names listed in the manifest's provides_hooks; unknown names are
@@ -79,8 +91,11 @@ whole body and logs at most one warning per refused event.
 
 ## Version pin
 
-manifest_version: 2 and api_version: 1; requires_hermes ">=0.23.3,<0.25".
-The plugin calls nothing else from the host API. The v0.23.3 payload shapes
-above are re-recorded in tests/fixtures/*.json and frozen in
-tests/test_contract.py; the frozen sets must change together with any
-requires_hermes bump, deliberately, in a reviewed commit.
+manifest_version: 2 and api_version: 1; requires_hermes ">=0.23.3,<1.1", so
+the pin accepts v0.23.3 and v1.0.0 and rejects 1.1.0. The plugin calls
+nothing else from the host API. The v0.23.3 payload shapes above are
+re-recorded in tests/fixtures/*.json and frozen in tests/test_contract.py,
+and on v1.0.0 they were re-verified the same (same fields, same injection,
+same registration surface, same PluginContext API); the frozen sets must
+change together with any requires_hermes bump, deliberately, in a reviewed
+commit.
