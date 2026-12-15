@@ -1,5 +1,9 @@
 # hermes-onthefly
 
+<p align="center">
+  <img src="assets/logo.png" alt="Hermes-onthefly logo: a girl riding a neon dragonfly, the Elyyppa sigma glowing in its eye" width="360">
+</p>
+
 A hooks-only Hermes plugin that alerts your ntfy server when an agent wants
 an approval decision or asks a clarify question, and again when it settles -
 with budget alerting storm protection, strict redaction, and one bounded
