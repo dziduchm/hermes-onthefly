@@ -48,10 +48,11 @@ python3 .github/scripts/dash_scan.py
 ```
 
 CI (.github/workflows) runs the same steps per push: lint, the unittest
-matrix (python 3.11, 3.12, 3.13, 3.14 on ubuntu and macos, plus 3.11 and
-3.14 on windows; modes asserted only on posix), the full-history gitleaks
-scan, and the sast workflow (bandit report gate, semgrep, dependency audit
-against the hash-locked dev set).
+matrix (python 3.11, 3.12, 3.13, 3.14 on ubuntu, plus 3.11 and 3.14 on
+windows; modes asserted only on posix), the full-history gitleaks scan,
+and the sast workflow (bandit report gate, semgrep, dependency audit
+against the hash-locked dev set). macOS stays a supported platform, but
+CI no longer runs on it.
 
 ## Changing the contract
 

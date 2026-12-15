@@ -6,6 +6,12 @@ internals after, contract changes called out explicitly.
 
 ## [Unreleased]
 
+- CI: the test matrix in .github/workflows/ci.yml drops the two
+  `macos-latest` legs (Python 3.11 and 3.14). macOS hosted runners are
+  the minute-heavy legs on a private mirror, so the matrix runs on
+  Linux and Windows only; the ubuntu legs (3.11 to 3.14) and the
+  windows legs (3.11 and 3.14) are unchanged. macOS remains a supported
+  platform; CI just no longer exercises it.
 - Added the repository logo as assets/logo.png (1024x1024, 256-colour
   palette PNG, 0.56 MB down from the 1.69 MB source, visually lossless
   at README size) and displayed it centred at the top of the README.
