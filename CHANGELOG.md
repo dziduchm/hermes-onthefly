@@ -6,9 +6,11 @@ internals after, contract changes called out explicitly.
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-12-11
+
 Fixes for the first red CI run on the private mirror (run 45444238029,
-pushed SHA 515f2f4). No version bump, no tag move: these ride with the next
-release decision.
+pushed SHA 515f2f4). No tag move: the 0.2.2 bump is the release decision
+these were held for.
 
 - Windows: the absolute-path gate (outbox ledger sink, ntfy_token_file)
   now uses pathlib's is_absolute() instead of os.path.isabs(). On Windows
@@ -25,6 +27,29 @@ release decision.
   token literals inside the notifier delivery tests; they are pinned as
   exact fingerprint entries in .gitleaksignore with their reasoning, and
   anything new still fails the job.
+
+Hermes v1.0.0 support, re-verified on 2026-12-11 on the real v1.0.0 loader,
+hooks and a scratch gateway trial (nothing installed, published or
+version-bumped): these ride with the same 0.2.2 release.
+
+- The manifest pin widens from ">=0.23.3,<0.25" to ">=0.23.3,<1.1", so
+  requires_hermes accepts v0.23.3 and v1.0.0 and rejects 1.1.0. No runtime
+  code change: on v1.0.0 the plugin loader, all four hooks, the payload
+  shapes and a scratch gateway trial work unchanged.
+- The four ledger increment tests stamp records from the real clock
+  (record.now_utc(), the contract test's convention) instead of the fixed
+  2026-11-24 stamp: increment_suppression prunes against the wall clock
+  (PRUNE_DAYS, 14 days), so the fixed stamp made the fresh suppression
+  record arrive already pruned from 2026-12-08T12:00:00Z and two tests
+  failed on the calendar, not the code. The suite scans clean of other
+  wall-clock rot.
+- Docs: COMPATIBILITY, CONTRIBUTING, G2H-RELATIONSHIP, the README and the
+  CI header record the v1.0.0 re-check (the construction sites moved under
+  approval/ in v0.23.6, same field set and injection, plus the four further
+  approval sites both hosts carry and the grokbot2hermes v0.2.0 reference),
+  and the README explains
+  that each Hermes profile is its own Hermes home, so installs, settings
+  and enabling are per profile.
 
 ## [0.2.1] - 2026-11-24
 

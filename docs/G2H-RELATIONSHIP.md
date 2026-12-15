@@ -60,11 +60,12 @@ beyond the opaque 20 hex digest of the dedupe key;
 
 ## Where this repo sits in the fleet
 
-- grokbot2hermes (public, v0.1.0) - the chat-side sender: reads this ledger,
+- grokbot2hermes (public, v0.2.0) - the chat-side sender: reads this ledger,
 takes the gate, POSTs, marks statuses. Its payload re-check REJECTS unknown
 fields, which is why the allowlists above must stay value-for-value equal.
-- hermes-onthefly (this repo) - the hooks-only producer: v0.23.3 hook
-contracts in, allowlisted ledger lines out.
+- hermes-onthefly (this repo) - the hooks-only producer: v0.23.3 and v1.0.0
+hook contracts in (the same shapes, re-verified on both), allowlisted
+ledger lines out.
 - A private webapp layer carries the shipped run-controls dashboard and
 gates; if its emitter is later ported, this repo's record builder is the
 contract to extend (not to fork).
@@ -74,3 +75,15 @@ record.py were written against grokbot2hermes v0.1.0 at commit afbe0c2 and
 Hermes at commits caafe538 (v0.23.3 API) and d67bb61 (the emitter that was
 ported). If either moves, docs/COMPATIBILITY.md is the file to re-check
 first, then the fixtures, then the code - in that order, deliberately.
+
+Re-check log: on 2026-12-11 the host surface was re-verified unchanged on
+Hermes v1.0.0 (tag v1.0.0, commit 2e0157d): the four hook names, the payload
+shapes from the moved construction sites (approval/gateway_wait.py,
+approval/context.py, approval/human_input_hooks.py), the dispatch injection
+and the registration surface, plus the sender-side constants, with no value
+changed. Both hosts carry four further approval sites with the same field
+set: on v0.23.3 at tools/approval_prompt.py, tools/approval.py,
+tools/approval_smart.py and tools/file_tools_write_guards.py, on v1.0.0 at
+approval/prompt.py, approval/gate.py, approval/smart.py and
+tools/file_tools_write_guards.py (the first three relocated under approval/
+by v0.23.6), and the manifest pin was widened to >=0.23.3,<1.1 for v1.0.0.

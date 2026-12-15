@@ -238,7 +238,9 @@ class LedgerTests(unittest.TestCase):
     # suppression increment
     # ------------------------------------------------------------------
     def test_increment_creates_then_counts(self):
-        now = datetime(2026, 11, 24, 12, 0, 0, tzinfo=timezone.utc)
+        # The increment's rewrite prunes against the wall clock (PRUNE_DAYS),
+        # so the stamp must be derived from now: a fixed stamp rots away.
+        now = self.plugin.record.now_utc()
         window_start = self.plugin.alerts.window_start_iso(now, 600)
         self.assertTrue(self.ledger.increment_suppression(
             self.outbox, "main", window_start))
@@ -251,7 +253,8 @@ class LedgerTests(unittest.TestCase):
         self.assertEqual(suppression[0]["suppressed_count"], 2)
 
     def test_increment_frozen_on_sent_record(self):
-        now = datetime(2026, 11, 24, 12, 0, 0, tzinfo=timezone.utc)
+        # Same wall-clock prune as above: the stamp must be relative to now.
+        now = self.plugin.record.now_utc()
         window_start = self.plugin.alerts.window_start_iso(now, 600)
         self.ledger.increment_suppression(self.outbox, "main", window_start)
         records, _bad = self.ledger.load_records(self.outbox)
@@ -268,7 +271,9 @@ class LedgerTests(unittest.TestCase):
                          "a sent status must never resurrect")
 
     def test_increment_contended_is_false(self):
-        now = datetime(2026, 11, 24, 12, 0, 0, tzinfo=timezone.utc)
+        # The gate path touches no clock today, but the stamp pattern must
+        # stay relative to now like the other increment tests.
+        now = self.plugin.record.now_utc()
         window_start = self.plugin.alerts.window_start_iso(now, 600)
         with self.ledger.ledger_gate(self.outbox):
             self.assertFalse(self.ledger.increment_suppression(
@@ -276,7 +281,10 @@ class LedgerTests(unittest.TestCase):
         self.assertFalse(self.outbox.exists())
 
     def test_increment_prunes_in_the_same_rewrite(self):
-        now = datetime(2026, 11, 24, 12, 0, 0, tzinfo=timezone.utc)
+        # The increment's rewrite prunes against the wall clock, so derive
+        # the stamp from now: first_seen 20 days behind now is always past
+        # the PRUNE_DAYS horizon.
+        now = self.plugin.record.now_utc()
         window_start = self.plugin.alerts.window_start_iso(now, 600)
         stale_open = line_record(
             key="stale",

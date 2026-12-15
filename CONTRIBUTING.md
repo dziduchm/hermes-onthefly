@@ -36,7 +36,8 @@ python3 -m unittest discover -s tests -v
 No venv needed: the suite is stdlib-only, and it imports the plugin the same
 way the Hermes loader does (tests/_plugin_loader.py mimics the runtime
 spec-loading). The hook-contract test (tests/test_contract.py) freezes the
-v0.23.3 payload sets and the sender-side re-check constants; see
+v0.23.3 and v1.0.0 payload sets (the same shapes, re-verified on both) and
+the sender-side re-check constants; see
 docs/COMPATIBILITY.md before touching either.
 
 ## Lint and scans (after every change)
@@ -63,8 +64,9 @@ commit;
 3. state in the commit message that the sender constant sets stay
 value-for-value equal (the sender rejects unknown payload fields).
 
-The frozen fixture files under tests/fixtures/ describe the v0.23.3
-construction-site payloads; a requires_hermes bump changes them in a
+The frozen fixture files under tests/fixtures/ describe the construction-site
+payloads, which are identical on v0.23.3 and v1.0.0 (re-verified unchanged on
+v1.0.0); a requires_hermes bump changes them in a
 dedicated, reviewed commit - never opportunistically.
 
 ## Commit hygiene checklist
