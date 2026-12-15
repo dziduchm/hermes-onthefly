@@ -126,8 +126,9 @@ python3 -m unittest discover -s tests -v
 Python 3.11 to 3.14, standard library only, no venv required for the test
 run. Linting uses ruff with the G2H pinned toolchain
 (requirements-ruff.txt, hash-locked); CI in .github/workflows runs lint,
-the test matrix on ubuntu, macos and windows, the dash scan, history
-gitleaks and the sast scans. See CONTRIBUTING.md; the dash scan is
+the test matrix on ubuntu and windows, the dash scan, history
+gitleaks and the sast scans. macOS stays a supported platform; CI no
+longer runs on it. See CONTRIBUTING.md; the dash scan is
 .github/scripts/dash_scan.py (this project's prose and code never contain
 em or en dashes).
 
