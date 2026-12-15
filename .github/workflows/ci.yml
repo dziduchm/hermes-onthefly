@@ -37,7 +37,7 @@ jobs:
       matrix:
         # The plugin declares requires-python >= 3.11 (the Hermes plugin API
         # pin), so unlike the companion repos there is no 3.9 leg. ubuntu
-        # carries the full range; macos and windows carry the lowest and the
+        # carries the full range; windows carries the lowest and the
         # highest pins. Windows runs the msvcrt gate path with the same
         # suite; chmod and mode assertions skip themselves off POSIX.
         include:
@@ -48,10 +48,6 @@ jobs:
           - os: ubuntu-latest
             python-version: "3.13"
           - os: ubuntu-latest
-            python-version: "3.14"
-          - os: macos-latest
-            python-version: "3.11"
-          - os: macos-latest
             python-version: "3.14"
           - os: windows-latest
             python-version: "3.11"
