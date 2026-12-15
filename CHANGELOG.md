@@ -6,6 +6,13 @@ internals after, contract changes called out explicitly.
 
 ## [Unreleased]
 
+- CI: the test matrix in .github/workflows/ci.yml drops the two
+  `macos-latest` legs (Python 3.11 and 3.14). macOS hosted runners are
+  the minute-heavy legs on a private mirror, so the matrix runs on
+  Linux and Windows only; the ubuntu legs (3.11 to 3.14) and the
+  windows legs (3.11 and 3.14) are unchanged. macOS remains a supported
+  platform; CI just no longer exercises it.
+
 ## [0.2.2] - 2026-12-11
 
 Fixes for the first red CI run on the private mirror (run 45444238029,
