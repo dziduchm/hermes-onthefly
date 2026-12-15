@@ -6,6 +6,12 @@ internals after, contract changes called out explicitly.
 
 ## [Unreleased]
 
+- Added the repository logo as assets/logo.png (1024x1024, 256-colour
+  palette PNG, 0.56 MB down from the 1.69 MB source, visually lossless
+  at README size) and displayed it centred at the top of the README.
+  The installation file list stays runtime-only: the asset is
+  documentation-only and never needed inside a plugin directory.
+
 ## [0.2.2] - 2026-12-11
 
 Fixes for the first red CI run on the private mirror (run 45444238029,
