@@ -11,7 +11,10 @@ internals after, contract changes called out explicitly.
 Documentation and comment corrections that landed on main in PR #4 after
 the v0.2.2 tag (56ea562). No code behaviour changed.
 
-- Docs: the README and CONTRIBUTING status lines now say v0.2.2 is tagged.
+- Docs: the README status line and the CONTRIBUTING opening line now
+  name v0.2.3 and no longer describe the build by the repository's
+  private state; PR #4 had first aligned them with the tagged v0.2.2
+  and also deleted CONTRIBUTING's "(no public PR flow)" note.
 - Docs: the trust-boundary wording in docs/G2H-RELATIONSHIP.md and
   docs/demo.md now scopes "no network" to ledger mode and names standalone
   ntfy delivery as the exception.
