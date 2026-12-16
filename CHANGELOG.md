@@ -6,24 +6,17 @@ internals after, contract changes called out explicitly.
 
 ## [Unreleased]
 
-- CI: the test matrix in .github/workflows/ci.yml drops the two
-  `macos-latest` legs (Python 3.11 and 3.14). macOS hosted runners are
-  the minute-heavy legs on a private mirror, so the matrix runs on
-  Linux and Windows only; the ubuntu legs (3.11 to 3.14) and the
-  windows legs (3.11 and 3.14) are unchanged. macOS remains a supported
-  platform; CI just no longer exercises it.
-- Added the repository logo as assets/logo.png (1024x1024, 256-colour
-  palette PNG, 0.56 MB down from the 1.69 MB source, visually lossless
-  at README size) and displayed it centred at the top of the README.
-  The installation file list stays runtime-only: the asset is
-  documentation-only and never needed inside a plugin directory.
-
 ## [0.2.2] - 2026-12-11
 
 Fixes for the first red CI run on the private mirror (run 45444238029,
 pushed SHA 515f2f4). No tag move: the 0.2.2 bump is the release decision
 these were held for.
 
+- Added the repository logo as assets/logo.png (1024x1024, 256-colour
+  palette PNG, 0.56 MB down from the 1.69 MB source, visually lossless
+  at README size) and displayed it centred at the top of the README.
+  The installation file list stays runtime-only: the asset is
+  documentation-only and never needed inside a plugin directory.
 - Windows: the absolute-path gate (outbox ledger sink, ntfy_token_file)
   now uses pathlib's is_absolute() instead of os.path.isabs(). On Windows
   os.path.isabs() accepted bare-rooted paths like /x/alerts.jsonl until
@@ -39,6 +32,12 @@ these were held for.
   token literals inside the notifier delivery tests; they are pinned as
   exact fingerprint entries in .gitleaksignore with their reasoning, and
   anything new still fails the job.
+- CI: the test matrix in .github/workflows/ci.yml drops the two
+  `macos-latest` legs (Python 3.11 and 3.14). macOS hosted runners are
+  the minute-heavy legs on a private mirror, so the matrix runs on
+  Linux and Windows only; the ubuntu legs (3.11 to 3.14) and the
+  windows legs (3.11 and 3.14) are unchanged. macOS remains a supported
+  platform; CI just no longer exercises it.
 
 Hermes v1.0.0 support, re-verified on 2026-12-11 on the real v1.0.0 loader,
 hooks and a scratch gateway trial (nothing installed, published or

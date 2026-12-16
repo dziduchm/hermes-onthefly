@@ -1,7 +1,7 @@
 # Contributing to hermes-onthefly
 
-Private, unpublished GitHub repository: no public release, no install - this
-doc exists so the tree stays healthy for its successors.
+hermes-onthefly v0.2.2 is tagged; this doc exists so the tree stays healthy
+for its successors.
 
 ## Ground rules
 
