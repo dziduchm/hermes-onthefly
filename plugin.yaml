@@ -2,7 +2,7 @@
 # (only documented manifest v2 values), no capabilities, no python dependencies.
 # Fields below are all recognized by the v0.23.3 and v1.0.0 manifest parsers.
 name: hermes-onthefly
-version: 0.2.2
+version: 0.2.3
 description: Budgeted, deduped, redacted approval and clarify alerts with a pluggable notifier (ntfy first) and an optional ledger
 license: MIT
 homepage: https://github.com/dziduchm/hermes-onthefly
