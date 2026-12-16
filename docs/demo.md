@@ -23,7 +23,8 @@ plugin's pre_approval_request hook appends:
 The label comes from the description; the command is capped at 400 chars and
 truncated marked if longer; the key is opaque (profile + sha256 prefix, the
 session id and prompt text are NOT in it). Your chat-side sender picks this
-line up and POSTs it from the ledger; the plugin itself did nothing network.
+line up and POSTs it from the ledger; in ledger mode the plugin itself did
+nothing network.
 
 ## 2. The user answers on the chat channel
 
@@ -48,8 +49,8 @@ plugin writes ONE suppression record:
 {"v": 1, "key": "main|2026-11-24T09:10:00+00:00|suppressed",
 "profile": "main", "kind": "suppression", "status": "pending",
 "first_seen_iso_utc": "2026-11-24T09:10:00+00:00",
-"label": "1 further alerts suppressed for profile main, open the run
-controls dashboard for the full list", "suppressed_count": 1}
+"label": "1 further alerts suppressed for profile main in this budget
+window", "suppressed_count": 1}
 
 Every further over-budget waiter in the same window bucket increments the
 count once per key, and when the sender has already POSTed the notice its
@@ -76,4 +77,4 @@ line. Never rewrite anything the sender already handled.
 - Redact: nothing beyond the allowlist, keys are opaque digests, no tokens
 or session ids anywhere, and the 0700 dir plus 0600 file fence on disk.
 
-That is the whole product: four hooks, one ledger, no network, no secrets.
+That is the whole product: four hooks, one ledger or one ntfy POST.

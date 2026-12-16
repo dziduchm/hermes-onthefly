@@ -36,8 +36,8 @@ python3 -m unittest discover -s tests -v
 No venv needed: the suite is stdlib-only, and it imports the plugin the same
 way the Hermes loader does (tests/_plugin_loader.py mimics the runtime
 spec-loading). The hook-contract test (tests/test_contract.py) freezes the
-v0.23.3 and v1.0.0 payload sets (the same shapes, re-verified on both) and
-the sender-side re-check constants; see
+v0.23.3 payload shapes (tests/fixtures/*.json; on v1.0.0 they were
+re-verified the same by hand) and the sender-side re-check constants; see
 docs/COMPATIBILITY.md before touching either.
 
 ## Lint and scans (after every change)

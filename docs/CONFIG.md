@@ -21,6 +21,7 @@ plugins.entries.hermes-onthefly.settings in the Hermes config:
 | ntfy_topic | str | "" (no ntfy sink) | Topic name: 1 to 64 characters of letters, digits, underscore or hyphen. |
 | ntfy_token_env | str | "" | Optional NAME of an environment variable holding an ntfy token. Must be a valid python identifier, never the token value itself. Wins over ntfy_token_file when both are set. Read at send time, used only on the wire, never logged. |
 | ntfy_token_file | str | "" | Optional absolute PATH of a file holding an ntfy token (one line, trailing whitespace stripped). The same platform-absolute rule as outbox applies: a relative or drive-dependent path fails closed. Read at send time, used only on the wire, never logged. |
+| ntfy_timeout_seconds | int | 4 | Per-attempt delivery timeout in seconds for each ntfy POST. An int from 1 to 30; a non-int (a string or bool fails) or an out-of-range value drops the ntfy sink with one warning at load, and the ledger sink still arms the plugin. |
 | outbox | str | "" (no ledger sink) | Absolute path (for the running platform) of the JSONL alert ledger (companion mode). Relative paths are dropped rather than kept: the plugin would otherwise depend on the gateway process's working directory (and, on Windows, its current drive). |
 | max_alerts_per_profile | int | 3 | Alert budget per profile per window. Values below 1 fail closed. |
 | alert_window_seconds | int | 600 | Budget window in seconds. Values below 1 fail closed. |
@@ -62,6 +63,8 @@ warning naming the sink and the reason, never the value (the shipped gate's
 - ntfy_topic set but outside the topic grammar, or not a string;
 - ntfy_token_env set but not a valid identifier, or not a string;
 - ntfy_token_file set but relative or not a string;
+- ntfy_timeout_seconds not an int (a string or bool fails), or outside 1 to
+  30;
 - outbox set but relative, or not a string.
 
 Token sources must also resolve at load time in name only: the env NAME is
