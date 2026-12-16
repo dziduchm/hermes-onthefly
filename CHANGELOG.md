@@ -9,7 +9,7 @@ internals after, contract changes called out explicitly.
 ## [0.2.3] - 2026-12-16
 
 Documentation and comment corrections that landed on main in PR #4 after
-the v0.2.2 tag (56ea562). No code behaviour changed.
+the v0.2.2 tag (f7df285). No code behaviour changed.
 
 - Docs: the README status line and the CONTRIBUTING opening line now
   name v0.2.3 and no longer describe the build by the repository's
@@ -30,7 +30,7 @@ the v0.2.2 tag (56ea562). No code behaviour changed.
 ## [0.2.2] - 2026-12-15
 
 Fixes for the first red CI run on the private mirror (run 45444238029,
-pushed SHA 515f2f4). No tag move: the 0.2.2 bump is the release decision
+pushed SHA fb7f704). No tag move: the 0.2.2 bump is the release decision
 these were held for.
 
 - Added the repository logo as assets/logo.png (1024x1024, 256-colour

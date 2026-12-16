@@ -11,5 +11,5 @@
 # same process); no real ntfy server or account is addressed by them.
 # Confirmed by the full-history scan introduced with the secrets-job fix in
 # .github/workflows/ci.yml.
-1d9eb5dd75060f132754e4cca163dd45f22414e1:tests/test_notifier.py:generic-api-key:324
-1d9eb5dd75060f132754e4cca163dd45f22414e1:tests/test_notifier.py:generic-api-key:334
+7bce1f680deef75b3b61da2720eeb14499880963:tests/test_notifier.py:generic-api-key:324
+7bce1f680deef75b3b61da2720eeb14499880963:tests/test_notifier.py:generic-api-key:334

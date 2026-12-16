@@ -86,8 +86,8 @@ jobs:
       - name: Install pinned gitleaks v8.24.3 (checksum-verified)
         # gitleaks-action derives a commit range for push and pull_request
         # events ("<before>^..<head>"): on this repository's push of
-        # 515f2f4 the range started at the root commit, git answered
-        # "fatal: ambiguous argument '96e340b...^..515f2f4...': unknown
+        # fb7f704 the range started at the root commit, git answered
+        # "fatal: ambiguous argument 'ce13363...^..fb7f704...': unknown
         # revision", gitleaks reported only a partial scan of zero commits
         # and the job went red without scanning anything. Any push whose
         # "before" commit is not an ancestor of the head (force push, or a
