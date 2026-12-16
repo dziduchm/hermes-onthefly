@@ -6,7 +6,7 @@ for its successors.
 ## Ground rules
 
 - Commit in small, atomic units with meaningful messages; the history is the
-review trail (no public PR flow).
+review trail.
 - Never commit generated state: __pycache__, venv-test, scratch ledgers,
 .bad.jsonl files (see .gitignore). The dash scan below also refuses em and
 en dashes anywhere in tracked files - this project's prose and code use
