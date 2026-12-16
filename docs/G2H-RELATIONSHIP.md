@@ -3,8 +3,11 @@
 hermes-onthefly shares its ledger contract with the chat-side sender
 repositories (the "G2H" family: grokbot2hermes v0.1.0 and its successors).
 The sender POSTs ledger alerts to a messaging platform; this plugin produces
-the ledger. The split is deliberate: the plugin never touches network or
-credentials, and the sender never touches Hermes hooks.
+the ledger. In ledger mode the split is deliberate: the plugin only writes
+the ledger, with no network and no credentials on its side, and the sender
+never touches Hermes hooks. Standalone ntfy delivery (README) is the one
+exception: there the plugin itself makes a single POST per record with the
+configured token.
 
 ## The shared contract (single source of truth)
 

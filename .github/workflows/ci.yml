@@ -102,12 +102,14 @@ jobs:
           tar -xzf "${{ runner.temp }}/gitleaks.tar.gz" -C "${{ runner.temp }}" gitleaks
       - name: Gitleaks full-history scan (default rules, every ref)
         # --all covers every ref of the depth-0 checkout (branches and
-        # tags); --no-merges skips only merge-commit diffs, and this
-        # repository's history is linear, so every content-carrying commit
-        # is scanned. The repo-root .gitleaksignore ignores two exact
-        # historical fingerprints (invented token literals inside the
-        # notifier delivery tests, see that file for the reasoning); every
-        # other finding fails this job with exit-code 2.
+        # tags); --no-merges means merge-commit diffs are not scanned by
+        # gitleaks (in git mode it never diffs a merge commit), and the
+        # history is not linear (main holds merge commits), so a line
+        # introduced only inside a merge resolution is not seen by this
+        # job. The repo-root .gitleaksignore ignores two exact historical
+        # fingerprints (invented token literals inside the notifier
+        # delivery tests, see that file for the reasoning); every other
+        # finding fails this job with exit-code 2.
         run: >
           "${{ runner.temp }}/gitleaks" detect --redact -v --exit-code=2
           --log-opts="--no-merges --all"

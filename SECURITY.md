@@ -54,7 +54,9 @@ consistent complete lines even mid-append.
 ## Failure containment
 
 - Every callback wraps its whole body; nothing raises into the dispatcher.
-- Malformed settings keep the feature fully inert (no hooks registered).
+- Malformed non-sink settings keep the plugin inert (no hooks registered).
+  A malformed single sink is dropped with one warning, and the other sink
+  still arms the plugin.
 - Malformed ledger lines quarantine exactly once to alerts.bad.jsonl and
 never poison loading.
 - An unreadable or missing ledger degrades to empty memory with one warning;
