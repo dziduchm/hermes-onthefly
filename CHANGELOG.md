@@ -6,7 +6,7 @@ internals after, contract changes called out explicitly.
 
 ## [Unreleased]
 
-## [0.2.2] - 2026-12-11
+## [0.2.2] - 2026-12-15
 
 Fixes for the first red CI run on the private mirror (run 45444238029,
 pushed SHA 515f2f4). No tag move: the 0.2.2 bump is the release decision
@@ -25,19 +25,6 @@ these were held for.
   is_absolute() gives one answer everywhere and rejects drive-dependent
   paths. On Windows an outbox or token file must now name a drive or a UNC
   share, which the old gate never guaranteed. Recorded in docs/CONFIG.md.
-- CI: the secrets job scans the complete history with a checksum-verified
-  pinned gitleaks binary instead of gitleaks-action's derived range scan,
-  which failed outright when the range started at the root commit and
-  scanned zero commits. The full scan's only two findings are invented
-  token literals inside the notifier delivery tests; they are pinned as
-  exact fingerprint entries in .gitleaksignore with their reasoning, and
-  anything new still fails the job.
-- CI: the test matrix in .github/workflows/ci.yml drops the two
-  `macos-latest` legs (Python 3.11 and 3.14). macOS hosted runners are
-  the minute-heavy legs on a private mirror, so the matrix runs on
-  Linux and Windows only; the ubuntu legs (3.11 to 3.14) and the
-  windows legs (3.11 and 3.14) are unchanged. macOS remains a supported
-  platform; CI just no longer exercises it.
 
 Hermes v1.0.0 support, re-verified on 2026-12-11 on the real v1.0.0 loader,
 hooks and a scratch gateway trial (nothing installed, published or
@@ -61,6 +48,19 @@ version-bumped): these ride with the same 0.2.2 release.
   and the README explains
   that each Hermes profile is its own Hermes home, so installs, settings
   and enabling are per profile.
+- CI: the secrets job scans the complete history with a checksum-verified
+  pinned gitleaks binary instead of gitleaks-action's derived range scan,
+  which failed outright when the range started at the root commit and
+  scanned zero commits. The full scan's only two findings are invented
+  token literals inside the notifier delivery tests; they are pinned as
+  exact fingerprint entries in .gitleaksignore with their reasoning, and
+  anything new still fails the job.
+- CI: the test matrix in .github/workflows/ci.yml drops the two
+  `macos-latest` legs (Python 3.11 and 3.14). macOS hosted runners are
+  the minute-heavy legs on a private mirror, so the matrix runs on
+  Linux and Windows only; the ubuntu legs (3.11 to 3.14) and the
+  windows legs (3.11 and 3.14) are unchanged. macOS remains a supported
+  platform; CI just no longer exercises it.
 
 ## [0.2.1] - 2026-11-24
 
