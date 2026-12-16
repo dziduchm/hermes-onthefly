@@ -1,6 +1,6 @@
 [project]
 name = "hermes-onthefly"
-version = "0.2.2"
+version = "0.2.3"
 description = "Budgeted, deduped, redacted approval and clarify alerts with a pluggable notifier (ntfy first) and an optional ledger, as a hooks-only Hermes plugin"
 readme = "README.md"
 requires-python = ">=3.11"

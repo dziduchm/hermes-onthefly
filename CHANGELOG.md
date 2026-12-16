@@ -6,6 +6,24 @@ internals after, contract changes called out explicitly.
 
 ## [Unreleased]
 
+## [0.2.3] - 2026-12-16
+
+Documentation and comment corrections that landed on main in PR #4 after
+the v0.2.2 tag (56ea562). No code behaviour changed.
+
+- Docs: the README and CONTRIBUTING status lines now say v0.2.2 is tagged.
+- Docs: the trust-boundary wording in docs/G2H-RELATIONSHIP.md and
+  docs/demo.md now scopes "no network" to ledger mode and names standalone
+  ntfy delivery as the exception.
+- Docs: SECURITY.md, the plugin.yaml ntfy_timeout_seconds description and
+  docs/CONFIG.md now describe a malformed single sink as dropped with one
+  warning, and CONFIG.md documents ntfy_timeout_seconds.
+- Docs: the docs/demo.md suppression label matches the current label.
+- Docs: the CONTRIBUTING contract-test wording matches
+  docs/COMPATIBILITY.md.
+- CI: the gitleaks comment in ci.yml no longer claims the history is
+  linear. Comment only.
+
 ## [0.2.2] - 2026-12-15
 
 Fixes for the first red CI run on the private mirror (run 45444238029,
