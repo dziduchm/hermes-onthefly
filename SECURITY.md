@@ -76,18 +76,20 @@ services or its gateway (out of scope by design: it is a passive observer).
 CI runs bandit with a medium severity gate over production code, plus
 semgrep community rules. Accepted findings, all documented deliberately:
 
-- bandit: the two low-severity subprocess notices (B404, B603) in the dash
-scanner, a fixed-argv git ls-files invocation with no shell and no input
-interpolation;
+- bandit: four low-severity notices; the two subprocess notices (B404,
+B603) in the dash scanner (a fixed-argv git ls-files invocation with no
+shell and no input interpolation), and the two B105 hardcoded password
+string notices on the config.py constants that hold the env var NAMES of
+the ntfy token settings (lines 49-50), not secret values;
 - semgrep: exactly one nosemgrep, on the ledger directory chmod call, where
 0700 is the tightest sane owner-only directory mode and the rule assumes a
 file (it suggests 0o644). That is a false positive, not a suppressed real
 finding; any new nosemgrep marker in the tree must carry the same kind of
 written justification and reviewer discussion.
 
-There is no os.chmod or env var finding in the production set besides
-these; tests are out of scope by documented choice (tempfile scratch dirs,
-unittest assert helpers).
+There is no other bandit or semgrep finding on the production code beyond
+the accepted ones above; tests are out of scope by documented choice
+(tempfile scratch dirs, unittest assert helpers).
 
 ## Threat model notes for reviewers
 
