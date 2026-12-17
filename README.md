@@ -10,7 +10,7 @@ with budget alerting storm protection, strict redaction, and one bounded
 request per alert. An optional JSONL ledger keeps the same records on disk
 for a companion sender.
 
-Status: v0.2.3; see
+Status: v0.2.4; see
 docs/G2H-RELATIONSHIP.md for what it shares with the companion sender
 repositories in ledger mode.
 
