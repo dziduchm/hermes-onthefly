@@ -8,19 +8,20 @@
 #
 # Scope: production code only (the seven plugin modules plus
 # .github/scripts/). tests/ is excluded from the bandit scan on purpose: its
-# findings are the review-documented test-only classes (tempfile scratch
-# dirs, unittest assert helpers). The only bandit findings on production
+# only bandit notices are invented token literals (B105) and token-named
+# keyword arguments (B106), both low. The only bandit findings on production
 # code are four low-severity notices, all accepted by design: the two
 # subprocess notices (B404 import, B603 argv list call with no shell) in the
 # dash scanner (the call is a fixed-argv git invocation with no input
-# interpolation), and the two B105 hardcoded_password_string notices on
-# config.py lines 49-50, the constants that hold the NAMES of the ntfy
-# token setting env vars, not secret values. The only
-# semgrep skip in the tree is one nosemgrep on the ledger directory chmod:
-# 0700 is the tightest sane owner-only DIRECTORY mode and the rule assumes
-# a file; it is a documented false positive (SECURITY.md), not a suppressed
-# real finding. The gate below therefore fails on any medium or higher
-# bandit severity and on any semgrep finding without a documented skip.
+# interpolation), and the two B105 hardcoded_password_string notices on the
+# config.py constants ENV_NTFY_TOKEN_ENV and ENV_NTFY_TOKEN_FILE, which hold
+# the NAMES of the ntfy token setting env vars, not secret values.
+# The only semgrep skip in the tree is one nosemgrep on the ledger directory
+# chmod: 0700 is the tightest sane owner-only DIRECTORY mode and the rule
+# assumes a file; it is a documented false positive (SECURITY.md), not a
+# suppressed real finding. The gate below therefore fails on any medium or
+# higher bandit severity and on any semgrep finding without a documented
+# skip.
 name: sast
 on:
   push:

@@ -79,8 +79,9 @@ semgrep community rules. Accepted findings, all documented deliberately:
 - bandit: four low-severity notices; the two subprocess notices (B404,
 B603) in the dash scanner (a fixed-argv git ls-files invocation with no
 shell and no input interpolation), and the two B105 hardcoded password
-string notices on the config.py constants that hold the env var NAMES of
-the ntfy token settings (lines 49-50), not secret values;
+string notices on the config.py constants ENV_NTFY_TOKEN_ENV and
+ENV_NTFY_TOKEN_FILE, which hold the env var NAMES of the ntfy token
+settings, not secret values;
 - semgrep: exactly one nosemgrep, on the ledger directory chmod call, where
 0700 is the tightest sane owner-only directory mode and the rule assumes a
 file (it suggests 0o644). That is a false positive, not a suppressed real
@@ -89,7 +90,8 @@ written justification and reviewer discussion.
 
 There is no other bandit or semgrep finding on the production code beyond
 the accepted ones above; tests are out of scope by documented choice
-(tempfile scratch dirs, unittest assert helpers).
+(their only bandit notices are invented token literals and token-named
+keyword arguments: B105 and B106).
 
 ## Threat model notes for reviewers
 
