@@ -6,7 +6,7 @@ internals after, contract changes called out explicitly.
 
 ## [Unreleased]
 
-## [0.2.4] - 2026-12-17
+## [0.2.4] - 2026-12-18
 
 CI and documentation corrections that landed on main in PR #6 and PR #7
 after the v0.2.3 tag (f9379d8). No code behaviour changed: no Python source
