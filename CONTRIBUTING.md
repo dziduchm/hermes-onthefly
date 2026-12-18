@@ -1,6 +1,6 @@
 # Contributing to hermes-onthefly
 
-hermes-onthefly v0.2.3; this doc exists so the tree stays healthy
+hermes-onthefly v0.2.4; this doc exists so the tree stays healthy
 for its successors.
 
 ## Ground rules

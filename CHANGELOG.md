@@ -6,6 +6,27 @@ internals after, contract changes called out explicitly.
 
 ## [Unreleased]
 
+## [0.2.4] - 2026-12-17
+
+CI and documentation corrections that landed on main in PR #6 and PR #7
+after the v0.2.3 tag (f9379d8). No code behaviour changed: no Python source
+changed since v0.2.3.
+
+- CI: PR #6 re-pinned the .gitleaksignore fingerprint commit id on both
+  lines to the post-rewrite commit 7bce1f6, and updated the stale
+  pre-rewrite commit citations in CHANGELOG.md and in the ci.yml gitleaks
+  comment to the post-rewrite ids.
+- CI: PR #7 extends the bandit scan in sast.yml (both the full report and
+  the medium gate) to notifier.py, so the scan covers all seven plugin
+  modules, and updates that workflow's scope comment. The accepted
+  findings in sast.yml and SECURITY.md now read four low bandit notices:
+  the two subprocess notices (B404, B603) in the dash scanner, and the two
+  B105 notices on the config.py constants ENV_NTFY_TOKEN_ENV and
+  ENV_NTFY_TOKEN_FILE, which hold the env var names of the ntfy token
+  settings, not secret values.
+- Docs: PR #7 also corrects the tests/ scope wording in SECURITY.md and
+  the matching sast.yml comment.
+
 ## [0.2.3] - 2026-12-16
 
 Documentation and comment corrections that landed on main in PR #4 after
